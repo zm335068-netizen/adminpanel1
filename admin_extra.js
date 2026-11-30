@@ -1,5 +1,14 @@
 const db = require('./db');
 
+function notifyExtraHud(player, type, message, title = 'PLITKOKLAD RP', duration = 4500) {
+    if (!player || typeof player.call !== 'function') return;
+    try {
+        player.call('client:notify', [type, title, String(message), duration]);
+    } catch (err) {
+        console.error('[ADMIN EXTRA] HUD notify error:', err);
+    }
+}
+
 const zones = new Map();
 const zoneShapes = new Map();
 let blackoutEnabled = false;
@@ -233,6 +242,7 @@ mp.events.add('server:admin:mapTeleport', (player, targetId) => {
     player.dimension = target.dimension;
     player.position = new mp.Vector3(pos.x + 1.5, pos.y, pos.z);
     player.outputChatBox('!{#10b981}Вы телепортированы к игроку ' + target.name + '.');
+    notifyExtraHud(player, 'success', 'Вы телепортированы к игроку ' + target.name + '.');
 });
 
 mp.events.add('server:admin:getEvents', async (player) => {
@@ -256,6 +266,7 @@ mp.events.add('server:admin:eventAction', async (player, action, id, title, desc
 
     try {
         let eventId = Number(id);
+        let eventTitle = '';
 
         if (action === 'create') {
             const cleanTitle = String(title || '').trim().slice(0, 100);
@@ -269,10 +280,17 @@ mp.events.add('server:admin:eventAction', async (player, action, id, title, desc
                 [cleanTitle, cleanDescription, player.name]
             );
             eventId = Number(insertResult.insertId);
+            eventTitle = cleanTitle;
         } else if (action === 'start' || action === 'finish' || action === 'delete') {
             if (!Number.isInteger(eventId) || eventId < 1) return;
 
             if (action === 'start') {
+                const [eventRows] = await db.query(
+                    'SELECT title FROM admin_events WHERE id=? LIMIT 1',
+                    [eventId]
+                );
+                eventTitle = eventRows.length ? eventRows[0].title : 'Мероприятие #' + eventId;
+
                 await db.query(
                     "UPDATE admin_events SET status='active', started_at=NOW() WHERE id=?",
                     [eventId]
@@ -293,14 +311,23 @@ mp.events.add('server:admin:eventAction', async (player, action, id, title, desc
         await writeExtraAdminLog(player, 'event_' + action, 'Мероприятие #' + eventId);
 
         player.outputChatBox('!{#10b981}Действие с мероприятием выполнено.');
+        notifyExtraHud(player, 'success', 'Действие с мероприятием выполнено: ' + action + '.');
+
+        if (action === 'start') {
+            const announcement = '!{#10b981}[МЕРОПРИЯТИЕ] "' + eventTitle + '" началось! Чтобы присоединиться, используйте /tpmp.';
+            mp.players.forEach(p => {
+                if (mp.players.exists(p)) p.outputChatBox(announcement);
+            });
+        }
         await refreshAdminEventLists();
     } catch (e) {
         console.error('[ADMIN EXTRA] eventAction:', e);
         player.outputChatBox('!{#ef4444}Ошибка управления мероприятием.');
+        notifyExtraHud(player, 'error', 'Ошибка управления мероприятием.');
     }
 });
 
-mp.events.addCommand('eventjoin', async (player) => {
+mp.events.addCommand('tpmp', async (player) => {
     await ready;
     const [rows] = await db.query(
         "SELECT id, title FROM admin_events WHERE status='active' ORDER BY id DESC LIMIT 1"
@@ -315,10 +342,11 @@ mp.events.addCommand('eventjoin', async (player) => {
     );
 
     player.outputChatBox('!{#10b981}Вы записаны на мероприятие: ' + rows[0].title);
+    notifyExtraHud(player, 'success', 'Вы записаны на мероприятие: ' + rows[0].title + '.');
     await refreshAdminEventLists();
 });
 
-mp.events.addCommand('eventleave', async (player) => {
+mp.events.addCommand('nomp', async (player) => {
     await ready;
     if (!player.accountId) return;
 
@@ -330,6 +358,7 @@ mp.events.addCommand('eventleave', async (player) => {
     );
 
     player.outputChatBox('!{#f59e0b}Вы покинули мероприятие.');
+    notifyExtraHud(player, 'info', 'Вы покинули мероприятие.');
     await refreshAdminEventLists();
 });
 
@@ -370,9 +399,11 @@ mp.events.add('server:admin:worldAction', async (player, action, value) => {
         await writeExtraAdminLog(player, 'world_' + action, String(value));
 
         player.outputChatBox('!{#10b981}Настройки мира обновлены.');
+        notifyExtraHud(player, 'success', 'Настройки мира обновлены: ' + action + '.');
     } catch (e) {
         console.error('[ADMIN EXTRA] worldAction:', e);
         player.outputChatBox('!{#ef4444}Не удалось изменить настройки мира.');
+        notifyExtraHud(player, 'error', 'Не удалось изменить настройки мира.');
     }
 });
 
@@ -426,9 +457,11 @@ mp.events.add('server:admin:zoneAction', async (player, action, id, dataJson) =>
         const [rows] = await db.query('SELECT * FROM admin_green_zones ORDER BY id');
         send(player, 'client:admin:setMap', buildAdminMapData());
         player.outputChatBox('!{#10b981}Зелёные зоны обновлены.');
+        notifyExtraHud(player, 'success', 'Зелёные зоны обновлены: ' + action + '.');
     } catch (e) {
         console.error('[ADMIN EXTRA] zoneAction:', e);
         player.outputChatBox('!{#ef4444}Ошибка управления зелёной зоной.');
+        notifyExtraHud(player, 'error', 'Ошибка управления зелёной зоной.');
     }
 });
 

@@ -34,6 +34,16 @@ db.query(`
 
 // ================= ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ =================
 
+
+// HUD-уведомления через существующую систему клиента
+function notifyHud(player, type, message, title = 'PLITKOKLAD RP', duration = 4500) {
+    if (!player || typeof player.call !== 'function') return;
+    try {
+        player.call('client:notify', [type, title, String(message), duration]);
+    } catch (err) {
+        console.error('[ADMIN] HUD notify error:', err);
+    }
+}
 function checkAdmin(player, minLevel) {
     if (!player.adminLevel || player.adminLevel < minLevel) {
         if (global.notify) {
@@ -94,7 +104,7 @@ function logAdmin(admin, action, details) {
 mp.events.addCommand('ahelp', (player) => {
     if (!checkAdmin(player, 1)) return;
     const lvl = player.adminLevel;
-    player.outputChatBox(`!{#ff2a4b}=== DirtyRP Admin (${ADMIN_RANKS[lvl] || lvl} | ур. ${lvl}) ===`);
+    player.outputChatBox(`!{#ff2a4b}=== Plitkoklad RP Admin (${ADMIN_RANKS[lvl] || lvl} | ур. ${lvl}) ===`);
     player.outputChatBox('!{#e5e7eb}[1] /a, /admins, /ans [id] [текст], /stats [id], /hp, /armour, /slap, /goto');
     if (lvl >= 2) player.outputChatBox('!{#e5e7eb}[2] /tp [x y z], /gethere, /freeze, /unfreeze, /mute [id мин прич], /unmute, /kick, /fixveh, /delveh');
     if (lvl >= 3) player.outputChatBox('!{#e5e7eb}[3] /ban [id дни прич], /unban [логин], /arez [id], /setdim [id dim], /invis, /god');
@@ -221,6 +231,8 @@ mp.events.addCommand('gethere', (player, fullText, idStr) => {
     target.position = new mp.Vector3(pos.x + 1.5, pos.y, pos.z);
     player.outputChatBox(`!{#10b981}[Admin] Игрок ${target.name} [${target.id}] телепортирован к вам.`);
     target.outputChatBox(`!{#f59e0b}[Admin] Администратор ${player.name} телепортировал вас к себе.`);
+    notifyHud(player, "success", `Игрок ${target.name} телепортирован к вам.`);
+    notifyHud(target, "info", `Администратор ${player.name} телепортировал вас к себе.`);
 });
 
 // /freeze [id] и /unfreeze [id]
@@ -233,6 +245,8 @@ mp.events.addCommand('freeze', (player, fullText, idStr) => {
     target.call('client:setFreeze', [true]);
     player.outputChatBox(`!{#f59e0b}[Admin] Вы заморозили ${target.name} [${target.id}].`);
     target.outputChatBox(`!{#ff2a4b}[Admin] Администратор ${player.name} заморозил вас.`);
+    notifyHud(player, "success", `Вы заморозили ${target.name}.`);
+    notifyHud(target, "warning", `Администратор ${player.name} заморозил вас.`);
 });
 
 mp.events.addCommand('unfreeze', (player, fullText, idStr) => {
@@ -243,6 +257,8 @@ mp.events.addCommand('unfreeze', (player, fullText, idStr) => {
     target.call('client:setFreeze', [false]);
     player.outputChatBox(`!{#10b981}[Admin] Вы разморозили ${target.name} [${target.id}].`);
     target.outputChatBox(`!{#10b981}[Admin] Администратор ${player.name} разморозил вас.`);
+    notifyHud(player, "success", `Вы разморозили ${target.name}.`);
+    notifyHud(target, "success", `Администратор ${player.name} разморозил вас.`);
 });
 
 // /mute [id] [минуты] [причина] и /unmute [id]
@@ -268,6 +284,8 @@ mp.events.addCommand('mute', async (player, fullText, idStr, minStr, ...reasonAr
     target.muteUntil = muteUntil;
     broadcastAdmins(`!{#ff2a4b}[Admin] ${player.name} выдал мут ${target.name} [${target.id}] на ${mins} мин. Причина: ${reason}`);
     target.outputChatBox(`!{#ff2a4b}[Мут] Администратор ${player.name} заблокировал вам чат на ${mins} мин. Причина: ${reason}`);
+    notifyHud(player, "success", `Вы выдали мут ${target.name} на ${mins} мин.`);
+    notifyHud(target, "warning", `Вам выдан мут на ${mins} мин. Причина: ${reason}`);
     logAdmin(player, 'mute', `${target.name} (${mins}m): ${reason}`);
 });
 
@@ -281,6 +299,8 @@ mp.events.addCommand('unmute', async (player, fullText, idStr) => {
     target.muteUntil = 0;
     player.outputChatBox(`!{#10b981}[Admin] Вы сняли мут с ${target.name} [${target.id}].`);
     target.outputChatBox(`!{#10b981}[Мут] Администратор ${player.name} снял с вас блокировку чата.`);
+    notifyHud(player, "success", `Вы сняли мут с ${target.name}.`);
+    notifyHud(target, "success", `Администратор ${player.name} снял с вас мут.`);
 });
 
 // /kick [id] [причина]
@@ -293,6 +313,8 @@ mp.events.addCommand('kick', (player, fullText, idStr, ...reasonArr) => {
     const reason = reasonArr.join(' ').trim() || 'Нарушение правил';
     logAdmin(player, 'kick', `${target.name}: ${reason}`);
     broadcastAdmins(`!{#ff2a4b}[Admin] ${player.name} кикнул ${target.name} [${target.id}]. Причина: ${reason}`);
+    notifyHud(player, "success", `Вы кикнули ${target.name}. Причина: ${reason}`);
+    notifyHud(target, "error", `Вы отключены администратором ${player.name}. Причина: ${reason}`, "Кик", 6000);
     target.kick(reason);
 });
 
@@ -302,6 +324,7 @@ mp.events.addCommand('fixveh', (player) => {
     if (!player.vehicle) return player.outputChatBox('!{#ff2a4b}[Admin] Вы должны находиться в транспорте.');
     player.vehicle.repair();
     player.outputChatBox('!{#10b981}[Admin] Транспорт отремонтирован.');
+    notifyHud(player, "success", "Транспорт отремонтирован.");
 });
 
 // /delveh — удалить транспорт, в котором сидишь (или ближайший в 5м)
@@ -318,6 +341,7 @@ mp.events.addCommand('delveh', (player) => {
     if (!veh || !mp.vehicles.exists(veh)) return player.outputChatBox('!{#ff2a4b}[Admin] Рядом нет транспорта.');
     veh.destroy();
     player.outputChatBox('!{#10b981}[Admin] Транспорт удалён.');
+    notifyHud(player, "success", "Транспорт удалён.");
 });
 
 // ================= УРОВЕНЬ 3: АДМИНИСТРАТОР =================
@@ -345,6 +369,8 @@ mp.events.addCommand('ban', async (player, fullText, idStr, daysStr, ...reasonAr
         );
         logAdmin(player, 'ban', `${target.name} (${days}d): ${reason}`);
         broadcastAdmins(`!{#ff2a4b}[BAN] ${player.name} забанил ${target.name} на ${days} дн. Причина: ${reason}`);
+        notifyHud(player, "success", `Вы забанили ${target.name} на ${days} дн.`);
+        notifyHud(target, "error", `Вы забанены на ${days} дн. Причина: ${reason}`, "Блокировка аккаунта", 6000);
         target.kick(`Вы забанены на ${days} дн. Администратор: ${player.name}. Причина: ${reason}`);
     } catch (err) {
         console.error('[ADMIN] Ошибка бана:', err);
@@ -364,6 +390,7 @@ mp.events.addCommand('unban', async (player, fullText, login) => {
         }
         logAdmin(player, 'unban', login);
         player.outputChatBox(`!{#10b981}[Admin] Аккаунт ${login} разбанен.`);
+        notifyHud(player, "success", `Аккаунт ${login} разбанен.`);
     } catch (err) {
         console.error('[ADMIN] Ошибка разбана:', err);
     }
@@ -386,6 +413,8 @@ mp.events.addCommand('arez', async (player, fullText, idStr) => {
 
     player.outputChatBox(`!{#10b981}[Admin] Вы воскресили игрока ${target.name} [${target.id}].`);
     target.outputChatBox(`!{#10b981}[Admin] Администратор ${player.name} воскресил вас.`);
+    notifyHud(player, "success", `Вы воскресили игрока ${target.name}.`);
+    notifyHud(target, "success", `Администратор ${player.name} воскресил вас.`);
 });
 
 // /setdim [id] [измерение]
@@ -397,6 +426,8 @@ mp.events.addCommand('setdim', (player, fullText, idStr, dimStr) => {
 
     target.dimension = dim;
     player.outputChatBox(`!{#10b981}[Admin] Измерение игрока ${target.name} изменено на ${dim}.`);
+    notifyHud(player, "success", `Измерение игрока ${target.name} изменено на ${dim}.`);
+    notifyHud(target, "info", `Ваше измерение изменено на ${dim}.`);
 });
 
 // /invis — невидимость
@@ -405,14 +436,24 @@ mp.events.addCommand('invis', (player) => {
     player.alpha = player.alpha === 0 ? 255 : 0;
     const state = player.alpha === 0 ? 'включена' : 'выключена';
     player.outputChatBox(`!{#10b981}[Admin] Невидимость ${state}.`);
+    notifyHud(player, "success", `Невидимость ${state}.`);
 });
 
 // /god — режим бессмертия
+mp.events.addCommand('pos', (player) => {
+    if (!checkAdmin(player, 1)) return;
+    const p = player.position;
+    const h = player.heading;
+    player.outputChatBox(`!{#10b981}[POS] X: ${p.x.toFixed(2)} | Y: ${p.y.toFixed(2)} | Z: ${p.z.toFixed(2)} | H: ${h.toFixed(2)}`);
+    notifyHud(player, "info", `X: ${p.x.toFixed(2)} | Y: ${p.y.toFixed(2)} | Z: ${p.z.toFixed(2)} | H: ${h.toFixed(2)}`, "Ваши координаты", 7000);
+    console.log(`[POS] ${player.name}: X: ${p.x.toFixed(2)}, Y: ${p.y.toFixed(2)}, Z: ${p.z.toFixed(2)}, H: ${h.toFixed(2)}`);
+});
 mp.events.addCommand('god', (player) => {
-    if (!checkAdmin(player, 3)) return;
+    if (!checkAdmin(player, 1)) return;
     player.godMode = !player.godMode;
     player.call('client:setGodMode', [player.godMode]);
     player.outputChatBox(`!{#10b981}[Admin] Режим бессмертия ${player.godMode ? 'включён' : 'выключен'}.`);
+    notifyHud(player, "success", `Режим бессмертия ${player.godMode ? 'включён' : 'выключен'}.`);
 });
 
 // ================= УРОВЕНЬ 4: СТ. АДМИНИСТРАТОР =================
@@ -429,6 +470,8 @@ mp.events.addCommand('givegun', (player, fullText, idStr, weaponName, ammoStr) =
     const wName = weaponName.startsWith('weapon_') ? weaponName : `weapon_${weaponName}`;
     target.giveWeapon(mp.joaat(wName), ammo);
     player.outputChatBox(`!{#10b981}[Admin] Вы выдали ${wName} (${ammo} патр.) игроку ${target.name}.`);
+    notifyHud(player, "success", `Вы выдали ${wName} игроку ${target.name}.`);
+    notifyHud(target, "info", `Администратор ${player.name} выдал вам ${wName} (${ammo} патронов).`);
     logAdmin(player, 'givegun', `${target.name}: ${wName} x${ammo}`);
 });
 
@@ -437,7 +480,7 @@ mp.events.addCommand('ao', (player, fullText) => {
     if (!checkAdmin(player, 4)) return;
     if (!fullText) return player.outputChatBox('!{#ff2a4b}Использование: /ao [текст объявления]');
     mp.players.forEach((p) => {
-        p.outputChatBox(`!{#ff2a4b}[DirtyRP | Объявление] ${player.name}: !{#ffffff}${fullText}`);
+        p.outputChatBox(`!{#ff2a4b}[Plitkoklad RP | Объявление] ${player.name}: !{#ffffff}${fullText}`);
     });
 });
 
@@ -627,12 +670,16 @@ mp.events.add('server:admin:action', async (admin, action, targetId, value, reas
             );
             target.outputChatBox(`!{#f59e0b}[Предупреждение] ${admin.name}: ${why}`);
             broadcastAdmins(`!{#f59e0b}[Admin] ${admin.name} выдал предупреждение ${target.name} [${target.id}]. Причина: ${why}`);
+            notifyHud(admin, "success", `Вы выдали предупреждение игроку ${target.name}.`);
+            notifyHud(target, "warning", `Вам выдано предупреждение. Причина: ${why}`);
             logAdmin(admin, 'warn', `${target.name}: ${why}`);
         }
 
         if (action === 'kick') {
             logAdmin(admin, 'kick', `${target.name}: ${why}`);
             broadcastAdmins(`!{#ff2a4b}[Admin] ${admin.name} кикнул ${target.name} [${target.id}]. Причина: ${why}`);
+            notifyHud(admin, "success", `Вы кикнули ${target.name}. Причина: ${why}`);
+            notifyHud(target, "error", `Вы отключены администратором ${admin.name}. Причина: ${why}`, "Кик", 6000);
             target.kick(why);
         }
 
@@ -654,6 +701,8 @@ mp.events.add('server:admin:action', async (admin, action, targetId, value, reas
             target.muteUntil = muteUntil;
             target.outputChatBox(`!{#ff2a4b}[Мут] Вы заблокированы на ${mins} мин. Причина: ${why}`);
             broadcastAdmins(`!{#ff2a4b}[Admin] ${admin.name} выдал мут ${target.name} на ${mins} мин. Причина: ${why}`);
+            notifyHud(admin, "success", `Вы выдали мут ${target.name} на ${mins} мин.`);
+            notifyHud(target, "warning", `Вам выдан мут на ${mins} мин. Причина: ${why}`);
             logAdmin(admin, 'mute', `${target.name} (${mins}m): ${why}`);
         }
 
@@ -662,6 +711,8 @@ mp.events.add('server:admin:action', async (admin, action, targetId, value, reas
             await db.query('DELETE FROM player_mutes WHERE account_id = ?', [target.accountId]);
             target.muteUntil = 0;
             target.outputChatBox(`!{#10b981}[Мут] Администратор ${admin.name} снял блокировку чата.`);
+            notifyHud(admin, "success", `Вы сняли мут с ${target.name}.`);
+            notifyHud(target, "success", `Администратор ${admin.name} снял с вас мут.`);
             logAdmin(admin, 'unmute', target.name);
         }
 
@@ -686,11 +737,14 @@ mp.events.add('server:admin:action', async (admin, action, targetId, value, reas
 
             logAdmin(admin, 'ban', `${target.name} (${days}d): ${why}`);
             broadcastAdmins(`!{#ff2a4b}[BAN] ${admin.name} забанил ${target.name} на ${days} дн. Причина: ${why}`);
+            notifyHud(admin, "success", `Вы забанили ${target.name} на ${days} дн.`);
+            notifyHud(target, "error", `Вы забанены на ${days} дн. Причина: ${why}`, "Блокировка аккаунта", 6000);
             target.kick(`Бан на ${days} дн. Причина: ${why}`);
         }
     } catch (err) {
         console.error('[ADMIN PANEL] Ошибка действия:', err);
         admin.outputChatBox('!{#ff2a4b}[Admin] Не удалось выполнить действие.');
+        notifyHud(admin, "error", "Не удалось выполнить действие.");
     }
 });
 // ================= END ADMIN PANEL PLAYER ACTIONS =================
@@ -995,9 +1049,7 @@ mp.events.add('server:admin:getPunishments', async (admin) => {
         const [logs] = await db.query(
             `SELECT id, admin_name, action, details, created_at
              FROM admin_logs
-             WHERE action IN ('ban','kick','mute','unmute','warn',
-                              'report_claim','report_reply','report_close',
-                              'appeal_approve','appeal_reject')
+             WHERE action IN ('kick','mute','unmute')
              ORDER BY created_at DESC LIMIT 150`
         );
 
@@ -1379,6 +1431,32 @@ mp.events.add('server:admin:toolAction', async (admin, action, targetId, extraJs
     }
 });
 
+const demorganModule = require('./demorgan');
+
+mp.events.add('server:admin:demorganAction', async (admin, action, targetId, minutes, reason) => {
+    if (!admin || Number(admin.adminLevel || 0) < 2) {
+        if (admin) admin.outputChatBox('!{#ef4444}Нужен 2 уровень администрации.');
+        return;
+    }
+
+    const target = findPlayer(String(targetId));
+    if (!target || !target.accountId) {
+        return admin.outputChatBox('!{#ef4444}Игрок не найден.');
+    }
+
+    try {
+        if (action === 'detain') {
+            await demorganModule.detain(admin, target, Number(minutes), reason);
+        } else if (action === 'release') {
+            await demorganModule.release(admin, target, reason);
+        } else {
+            admin.outputChatBox('!{#ef4444}Неизвестное действие деморгана.');
+        }
+    } catch (error) {
+        console.error('[DEMORGAN ADMIN]', error);
+        admin.outputChatBox('!{#ef4444}Ошибка выполнения действия деморгана.');
+    }
+});
 mp.events.add('server:admin:vehicleTool', (admin, action, targetId, model) => {
     if (!admin || Number(admin.adminLevel || 0) < 2) {
         if (admin) admin.outputChatBox('!{#ef4444}Для управления транспортом нужен 2 уровень администрации.');

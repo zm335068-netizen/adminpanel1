@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
@@ -72,6 +72,30 @@ h1{font-size:24px;margin:0 0 7px}
 .panel-action.danger{border-color:#874044;color:#ff9b9b}
 .status-open{color:#f5b04c}.status-claimed{color:#80b8ff}.status-closed,.status-approved{color:#80d49a}.status-rejected{color:#ff8585}
 </style>
+
+<style id="plitkoklad-transparent-game-fix">
+html, body {
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+}
+body::before {
+    display: none !important;
+    background: transparent !important;
+}
+.app {
+    width: 88vw !important;
+    height: 86vh !important;
+    max-width: 1600px !important;
+    max-height: 1000px !important;
+    min-width: 900px !important;
+    min-height: 600px !important;
+    margin: 7vh auto !important;
+    overflow: hidden !important;
+}
+</style>
 </head>
 <body>
 <div class="app">
@@ -124,21 +148,51 @@ h1{font-size:24px;margin:0 0 7px}
   <div class="panel">
     <div class="panel-head"><h2>Центр репортов</h2><button class="btn" onclick="refreshAdminData()">Обновить</button></div>
     <div class="muted" style="margin-bottom:12px">Новые обращения игроков, назначение ответственного и ответы.</div>
-    <div class="table-wrap"><table class="table"><thead><tr><th>№</th><th>ИГРОК</th><th>ОБРАЩЕНИЕ</th><th>СТАТУС</th><th>АДМИНИСТРАТОР</th><th>ДЕЙСТВИЯ</th></tr></thead><tbody id="reportsBody"><tr><td colspan="6" class="muted">Загрузка репортов...</td></tr></tbody></table></div>
+    <div class="admin-filterbar" style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0">
+  <input id="reportsSearch" placeholder="Поиск по игроку, ID или тексту репорта" oninput="renderAdminReports()" style="flex:1;min-width:220px">
+  <select id="reportsStatus" onchange="renderAdminReports()" style="min-width:160px">
+    <option value="all">Все статусы</option>
+    <option value="open">Открытые</option>
+    <option value="claimed">В работе</option>
+    <option value="answered">Отвеченные</option>
+    <option value="closed">Закрытые</option>
+  </select>
+</div>
+<div class="table-wrap"><table class="table"><thead><tr><th>№</th><th>ИГРОК</th><th>ОБРАЩЕНИЕ</th><th>СТАТУС</th><th>АДМИНИСТРАТОР</th><th>ДЕЙСТВИЯ</th></tr></thead><tbody id="reportsBody"><tr><td colspan="6" class="muted">Загрузка репортов...</td></tr></tbody></table></div>
   </div>
 </div>
 <div class="section" id="punishments">
   <div class="panel">
     <div class="panel-head"><h2>История наказаний</h2><button class="btn" onclick="refreshAdminData()">Обновить</button></div>
     <div class="muted" style="margin-bottom:12px">Баны, кики, муты и предупреждения из журнала администрации.</div>
-    <div class="table-wrap"><table class="table"><thead><tr><th>ТИП</th><th>ИГРОК / ДЕТАЛИ</th><th>ПРИЧИНА</th><th>АДМИНИСТРАТОР</th><th>ДАТА</th></tr></thead><tbody id="punishmentsBody"><tr><td colspan="5" class="muted">Загрузка истории...</td></tr></tbody></table></div>
+    <div class="admin-filterbar" style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0">
+  <input id="punishmentsSearch" placeholder="Поиск по игроку, админу или причине" oninput="renderAdminPunishments()" style="flex:1;min-width:220px">
+  <select id="punishmentsType" onchange="renderAdminPunishments()" style="min-width:170px">
+    <option value="all">Все наказания</option>
+    <option value="ban">Баны</option>
+    <option value="kick">Кики</option>
+    <option value="mute">Муты</option>
+    <option value="unmute">Снятие мута</option>
+    <option value="warn">Предупреждения</option>
+  </select>
+</div>
+<div class="table-wrap"><table class="table"><thead><tr><th>ТИП</th><th>ИГРОК / ДЕТАЛИ</th><th>ПРИЧИНА</th><th>АДМИНИСТРАТОР</th><th>ДАТА</th></tr></thead><tbody id="punishmentsBody"><tr><td colspan="5" class="muted">Загрузка истории...</td></tr></tbody></table></div>
   </div>
 </div>
 <div class="section" id="appeals">
   <div class="panel">
     <div class="panel-head"><h2>Обжалования</h2><button class="btn" onclick="refreshAdminData()">Обновить</button></div>
     <div class="muted" style="margin-bottom:12px">Игроки могут отправить обжалование командой /appeal.</div>
-    <div class="table-wrap"><table class="table"><thead><tr><th>№</th><th>ИГРОК</th><th>ТЕКСТ ОБРАЩЕНИЯ</th><th>СТАТУС</th><th>РЕШЕНИЕ</th><th>ДЕЙСТВИЯ</th></tr></thead><tbody id="appealsBody"><tr><td colspan="6" class="muted">Загрузка обжалований...</td></tr></tbody></table></div>
+    <div class="admin-filterbar" style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0">
+  <input id="appealsSearch" placeholder="Поиск по игроку, ID, обращению или решению" oninput="renderAdminAppeals()" style="flex:1;min-width:220px">
+  <select id="appealsStatus" onchange="renderAdminAppeals()" style="min-width:180px">
+    <option value="all">Все обращения</option>
+    <option value="pending">Ожидают рассмотрения</option>
+    <option value="approved">Одобрены</option>
+    <option value="rejected">Отклонены</option>
+  </select>
+</div>
+<div class="table-wrap"><table class="table"><thead><tr><th>№</th><th>ИГРОК</th><th>ТЕКСТ ОБРАЩЕНИЯ</th><th>СТАТУС</th><th>РЕШЕНИЕ</th><th>ДЕЙСТВИЯ</th></tr></thead><tbody id="appealsBody"><tr><td colspan="6" class="muted">Загрузка обжалований...</td></tr></tbody></table></div>
   </div>
 </div>
  <div class="section" id="map">
@@ -416,13 +470,31 @@ h1{font-size:24px;margin:0 0 7px}
    <p>Изменение уровней доступно владельцу (уровень 5).</p>
    <button onclick="mp.trigger('cef:adminPanel:refreshStage2',null)">Обновить список</button>
    <button onclick="stage2StaffLevel()">Изменить уровень по ID</button>
-   <table><thead><tr><th>ID</th><th>Игрок</th><th>Уровень</th></tr></thead><tbody id="stage2StaffBody"></tbody></table>
+   <div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0">
+  <input id="staffSearch" placeholder="Поиск по имени или ID" oninput="renderStage2Staff()" style="flex:1;min-width:200px">
+  <select id="staffLevelFilter" onchange="renderStage2Staff()" style="min-width:170px">
+    <option value="all">Все уровни</option>
+    <option value="0">0 — Игрок</option>
+    <option value="1">1 — Хелпер</option>
+    <option value="2">2 — Модератор</option>
+    <option value="3">3 — Администратор</option>
+    <option value="4">4 — Старший администратор</option>
+    <option value="5">5 — Владелец</option>
+  </select>
+</div>
+<table><thead><tr><th>ID</th><th>Игрок</th><th>Уровень</th></tr></thead><tbody id="stage2StaffBody"></tbody></table>
   </div>
  </div>
  <div class="section" id="logs">
  <div class="panel">
   <div class="panel-head"><h2>Журнал действий администрации</h2><button class="btn" onclick="adminExtraRefresh('logs')">Обновить</button></div>
-  <div class="table-wrap"><table class="table">
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0">
+  <input id="adminLogsSearch" placeholder="Поиск по админу, действию или подробностям" oninput="renderAdminLogs()" style="flex:1;min-width:220px">
+  <select id="adminLogsType" onchange="renderAdminLogs()" style="min-width:180px">
+    <option value="all">Все действия</option>
+  </select>
+</div>
+<div class="table-wrap"><table class="table">
    <thead><tr><th>№</th><th>Администратор</th><th>Действие</th><th>Подробности</th><th>Дата</th></tr></thead>
    <tbody id="adminLogsBody"><tr><td colspan="5" class="muted">Загрузка...</td></tr></tbody>
   </table></div>
@@ -606,19 +678,38 @@ window.setPunishments = function(json) {
 function renderAdminReports() {
     const body = document.getElementById('reportsBody');
     if (!body) return;
+
+    const search = (document.getElementById('reportsSearch')?.value || '').trim().toLowerCase();
+    const status = document.getElementById('reportsStatus')?.value || 'all';
+
+    const filtered = adminReports.filter(item => {
+        const text = [
+            item.id,
+            item.player_name,
+            item.player_id,
+            item.message,
+            item.admin_name,
+            item.response
+        ].join(' ').toLowerCase();
+
+        return (!search || text.includes(search)) &&
+               (status === 'all' || item.status === status);
+    });
+
     body.replaceChildren();
 
-    if (!adminReports.length) {
+    if (!filtered.length) {
         const row = body.insertRow();
-        adminCell(row, 'Активных репортов нет', 'muted').colSpan = 6;
+        adminCell(row, adminReports.length ? 'По заданным фильтрам ничего не найдено' : 'Репортов пока нет', 'muted').colSpan = 6;
         return;
     }
 
-    adminReports.forEach(item => {
+    filtered.forEach(item => {
         const row = body.insertRow();
+
         adminCell(row, item.id);
         adminCell(row, (item.player_name || 'Игрок') + ' [' + item.player_id + ']');
-        adminCell(row, item.message);
+        adminCell(row, item.message || '');
         adminCell(row, item.status, 'status-' + item.status);
         adminCell(row, item.admin_name || 'Не назначен');
 
@@ -636,26 +727,26 @@ function renderAdminReports() {
         }
 
         if (item.status === 'answered') {
-            const done=document.createElement('span');
-            done.textContent='Ответ отправлен · ';
-            done.className='muted';
+            const done = document.createElement('span');
+            done.textContent = 'Ответ отправлен · ';
+            done.className = 'muted';
             actions.appendChild(done);
         }
 
         if (item.status !== 'answered') {
             adminButton(actions, 'Ответить', () => {
                 window.adminPanelAsk({
-                    title:'Ответ на репорт #' + item.id,
-                    reason:false,
-                    duration:null,
-                    input:{
-                        label:'Сообщение игроку',
-                        multiline:true,
-                        placeholder:'Введите ответ...',
-                        maxLength:1000
+                    title: 'Ответ на репорт #' + item.id,
+                    reason: false,
+                    duration: null,
+                    input: {
+                        label: 'Сообщение игроку',
+                        multiline: true,
+                        placeholder: 'Введите ответ...',
+                        maxLength: 1000
                     },
-                    onSubmit:(_reason,_duration,answer)=>{
-                        mp.trigger('cef:adminPanel:reportAction',String(item.id),'reply',answer);
+                    onSubmit: (_reason, _duration, answer) => {
+                        mp.trigger('cef:adminPanel:reportAction', String(item.id), 'reply', answer);
                     }
                 });
             }, 'primary');
@@ -669,60 +760,120 @@ function renderAdminReports() {
 function renderAdminAppeals() {
     const body = document.getElementById('appealsBody');
     if (!body) return;
+
+    const search = (document.getElementById('appealsSearch')?.value || '').trim().toLowerCase();
+    const status = document.getElementById('appealsStatus')?.value || 'all';
+
+    const filtered = adminAppeals.filter(item => {
+        const text = [
+            item.id,
+            item.player_name,
+            item.account_id,
+            item.message,
+            item.resolution,
+            item.admin_name
+        ].join(' ').toLowerCase();
+
+        return (!search || text.includes(search)) &&
+               (status === 'all' || item.status === status);
+    });
+
     body.replaceChildren();
-    if (!adminAppeals.length) {
+
+    if (!filtered.length) {
         const row = body.insertRow();
-        adminCell(row, 'Обращений пока нет', 'muted').colSpan = 6;
+        adminCell(row, adminAppeals.length ? 'По заданным фильтрам ничего не найдено' : 'Обращений пока нет', 'muted').colSpan = 6;
         return;
     }
-    adminAppeals.forEach(item => {
+
+    filtered.forEach(item => {
         const row = body.insertRow();
+
         adminCell(row, item.id);
-        adminCell(row, item.player_name);
-        adminCell(row, item.message);
+        adminCell(row, (item.player_name || 'Игрок') + (item.account_id ? ' [' + item.account_id + ']' : ''));
+        adminCell(row, item.message || '-');
         adminCell(row, item.status, 'status-' + item.status);
         adminCell(row, item.resolution || item.admin_name || '-');
+
         const actions = row.insertCell();
+
         if (item.status === 'pending') {
             adminButton(actions, 'Одобрить', () => {
                 window.adminPanelAsk({
-                    title:'Решение по обжалованию #' + item.id,
-                    input:{label:'Решение',multiline:true,placeholder:'Укажи причину и решение...',maxLength:1000},
-                    onSubmit:(_reason,_duration,answer)=>{
-                        mp.trigger('cef:adminPanel:appealAction',String(item.id),'approve',answer);
+                    title: 'Решение по обжалованию #' + item.id,
+                    input: {
+                        label: 'Решение',
+                        multiline: true,
+                        placeholder: 'Укажи причину и решение...',
+                        maxLength: 1000
+                    },
+                    onSubmit: (_reason, _duration, answer) => {
+                        mp.trigger('cef:adminPanel:appealAction', String(item.id), 'approve', answer);
                     }
                 });
             }, 'primary');
+
             adminButton(actions, 'Отклонить', () => {
                 window.adminPanelAsk({
-                    title:'Отклонение обжалования #' + item.id,
-                    input:{label:'Причина отказа',multiline:true,placeholder:'Укажи причину отказа...',maxLength:1000},
-                    onSubmit:(_reason,_duration,answer)=>{
-                        mp.trigger('cef:adminPanel:appealAction',String(item.id),'reject',answer);
+                    title: 'Отклонение обжалования #' + item.id,
+                    input: {
+                        label: 'Причина отказа',
+                        multiline: true,
+                        placeholder: 'Укажи причину отказа...',
+                        maxLength: 1000
+                    },
+                    onSubmit: (_reason, _duration, answer) => {
+                        mp.trigger('cef:adminPanel:appealAction', String(item.id), 'reject', answer);
                     }
                 });
             }, 'danger');
         } else {
-            actions.textContent = 'Рассмотрено';
+            actions.textContent = item.status === 'approved' ? 'Одобрено' :
+                                  item.status === 'rejected' ? 'Отклонено' : 'Рассмотрено';
         }
     });
 }
 function renderAdminPunishments() {
     const body = document.getElementById('punishmentsBody');
     if (!body) return;
+
+    const search = (document.getElementById('punishmentsSearch')?.value || '').trim().toLowerCase();
+    const type = document.getElementById('punishmentsType')?.value || 'all';
+
+    const filtered = adminPunishments.filter(item => {
+        const text = [
+            item.target,
+            item.reason,
+            item.admin,
+            item.type
+        ].join(' ').toLowerCase();
+
+        return (!search || text.includes(search)) &&
+               (type === 'all' || item.type === type);
+    });
+
     body.replaceChildren();
-    if (!adminPunishments.length) {
+
+    if (!filtered.length) {
         const row = body.insertRow();
-        adminCell(row, 'Записей пока нет', 'muted').colSpan = 5;
+        adminCell(row, adminPunishments.length ? 'По заданным фильтрам ничего не найдено' : 'Записей пока нет', 'muted').colSpan = 5;
         return;
     }
-    adminPunishments.forEach(item => {
+
+    filtered.forEach(item => {
         const row = body.insertRow();
-        const labels = {ban:'Бан',kick:'Кик',mute:'Мут',unmute:'Снятие мута',warn:'Предупреждение'};
+        const labels = {
+            ban: 'Бан',
+            kick: 'Кик',
+            mute: 'Мут',
+            unmute: 'Снятие мута',
+            warn: 'Предупреждение'
+        };
+
         adminCell(row, labels[item.type] || item.type);
-        adminCell(row, item.target);
-        adminCell(row, item.reason);
-        adminCell(row, item.admin);
+        adminCell(row, item.target || '-');
+        adminCell(row, item.reason || '-');
+        adminCell(row, item.admin || '-');
         adminCell(row, formatAdminDate(item.date));
     });
 }
@@ -941,12 +1092,33 @@ function stage2VehicleAction(action, dbId) {
     }
     execute();
 }
-window.setStaff = function(raw) {
-    const staff = stage2Parse(raw);
+let stage2StaffCache = [];
+
+function renderStage2Staff() {
     const body = document.getElementById('stage2StaffBody');
     if (!body) return;
+
+    const search = (document.getElementById('staffSearch')?.value || '').trim().toLowerCase();
+    const level = document.getElementById('staffLevelFilter')?.value || 'all';
+
+    const filtered = stage2StaffCache.filter(p => {
+        const text = [p.id, p.name, p.level].join(' ').toLowerCase();
+        return (!search || text.includes(search)) &&
+               (level === 'all' || Number(p.level) === Number(level));
+    });
+
     body.replaceChildren();
-    (Array.isArray(staff) ? staff : []).forEach(p => {
+
+    if (!filtered.length) {
+        const tr = body.insertRow();
+        const td = tr.insertCell();
+        td.colSpan = 3;
+        td.className = 'muted';
+        td.textContent = stage2StaffCache.length ? 'По заданным фильтрам сотрудники не найдены' : 'Список персонала пуст';
+        return;
+    }
+
+    filtered.forEach(p => {
         const tr = document.createElement('tr');
         [p.id, p.name, p.level].forEach(value => {
             const td = document.createElement('td');
@@ -955,6 +1127,12 @@ window.setStaff = function(raw) {
         });
         body.appendChild(tr);
     });
+}
+
+window.setStaff = function(raw) {
+    const staff = stage2Parse(raw);
+    stage2StaffCache = Array.isArray(staff) ? staff : [];
+    renderStage2Staff();
 };
 function stage2StaffLevel() {
     window.adminPanelAsk({
@@ -1165,6 +1343,27 @@ window.adminToolAction = function(action, extra) {
  const p=window.selectedAdminPlayer;
  if(!p){window.adminPanelNotice('Сначала выбери игрока.');return;}
 
+ if(action==='demorgan_detain'){
+  window.adminPanelAsk({
+   title:'Посадить в деморган — '+p.name,
+   reason:true,
+   input:{label:'Срок заключения (минуты)',type:'number',min:1,max:10080,value:30},
+   onSubmit:(reason,_duration,minutes)=>{
+    mp.trigger('cef:adminPanel:demorganAction','detain',String(p.id),String(minutes),reason);
+   }
+  });
+  return;
+ }
+ if(action==='demorgan_release'){
+  window.adminPanelAsk({
+   title:'Освободить из деморгана — '+p.name,
+   reason:true,
+   onSubmit:(reason)=>{
+    mp.trigger('cef:adminPanel:demorganAction','release',String(p.id),'0',reason);
+   }
+  });
+  return;
+ }
  const configs={
   givecash:{title:'Выдать деньги',key:'amount',label:'Сумма',min:1,max:1000000000,value:1000},
   setdimension:{title:'Изменить измерение',key:'dimension',label:'Новое измерение',min:0,max:2147483647,value:0},
@@ -1212,6 +1411,8 @@ window.adminToolAction = function(action, extra) {
     <button onclick="adminToolAction('givecash')">Выдать деньги</button>
     <button onclick="adminToolAction('setdimension')">Изменить измерение</button>
     <button onclick="adminToolAction('setadmin')">Изменить уровень админа</button>
+    <button onclick="adminToolAction('demorgan_detain')">Посадить в деморган</button>
+    <button onclick="adminToolAction('demorgan_release')">Освободить из деморгана</button>
    </div>`;
   actions.after(block);
  }
@@ -1468,37 +1669,79 @@ function adminWorldAction(action) {
     if (action === 'autoTime') value = 'true';
     mp.trigger('cef:adminPanel:worldAction', action, String(value));
 }
-window.setLogs = function(raw) {
-    const rows = parseAdminRows(raw);
+let adminLogsCache = [];
+
+function renderAdminLogs() {
     const body = document.getElementById('adminLogsBody');
+    if (!body) return;
 
-    if (body) {
-        body.replaceChildren();
+    const search = (document.getElementById('adminLogsSearch')?.value || '').trim().toLowerCase();
+    const type = document.getElementById('adminLogsType')?.value || 'all';
 
-        if (!rows.length) {
-            const row = body.insertRow();
-            const cell = row.insertCell();
-            cell.colSpan = 5;
-            cell.className = 'muted';
-            cell.textContent = 'Записей пока нет.';
-        } else {
-            rows.forEach(r => {
-                const row = body.insertRow();
-                [
-                    r.id,
-                    (r.admin_name || '-') + ' [' + (r.admin_id ?? '-') + ']',
-                    r.action,
-                    r.details,
-                    formatAdminDate(r.created_at)
-                ].forEach(value => {
-                    const cell = row.insertCell();
-                    cell.textContent = value == null ? '-' : String(value);
-                });
-            });
-        }
+    const filtered = adminLogsCache.filter(r => {
+        const text = [
+            r.id, r.admin_name, r.admin_id, r.action, r.details
+        ].join(' ').toLowerCase();
+
+        return (!search || text.includes(search)) &&
+               (type === 'all' || String(r.action || '') === type);
+    });
+
+    body.replaceChildren();
+
+    if (!filtered.length) {
+        const row = body.insertRow();
+        const cell = row.insertCell();
+        cell.colSpan = 5;
+        cell.className = 'muted';
+        cell.textContent = adminLogsCache.length
+            ? 'По заданным фильтрам записей нет.'
+            : 'Записей пока нет.';
+        return;
     }
 
-    updateOverviewActivity(rows);
+    filtered.forEach(r => {
+        const row = body.insertRow();
+        [
+            r.id,
+            (r.admin_name || '-') + ' [' + (r.admin_id ?? '-') + ']',
+            r.action || '-',
+            r.details || '-',
+            formatAdminDate(r.created_at)
+        ].forEach(value => {
+            const cell = row.insertCell();
+            cell.textContent = value == null ? '-' : String(value);
+        });
+    });
+}
+
+window.setLogs = function(raw) {
+    adminLogsCache = parseAdminRows(raw);
+
+    const select = document.getElementById('adminLogsType');
+    if (select) {
+        const previous = select.value;
+        const types = [...new Set(adminLogsCache.map(r => String(r.action || '')).filter(Boolean))];
+
+        select.replaceChildren();
+
+        const all = document.createElement('option');
+        all.value = 'all';
+        all.textContent = 'Все действия';
+        select.appendChild(all);
+
+        types.sort().forEach(type => {
+            const option = document.createElement('option');
+            option.value = type;
+            option.textContent = type;
+            select.appendChild(option);
+        });
+
+        select.value = types.includes(previous) ? previous : 'all';
+    }
+
+    renderAdminLogs();
+    updateOverviewActivity(adminLogsCache);
 };
 // ================= END ADMIN EXTRA UI =================
 </script>
@@ -3627,6 +3870,1183 @@ label {
 }
 
 </style>
+<style id="plitkoklad-seven-sections">
+/* Единая визуальная система семи разделов */
+#reports .panel,#punishments .panel,#appeals .panel,
+#staff .panel,#logs .panel,#help .panel,#actions .panel {
+    padding:20px!important;
+    background:linear-gradient(145deg,#1c1925,#14131a)!important;
+    border:1px solid #393244!important;
+    border-radius:11px!important;
+    box-shadow:0 9px 28px rgba(0,0,0,.2)!important;
+}
+#reports .panel-head,#punishments .panel-head,#appeals .panel-head,
+#staff .panel-head,#logs .panel-head {
+    padding-bottom:14px!important;
+    border-bottom:1px solid #302b3a!important;
+}
+#reports .panel-head h2,#punishments .panel-head h2,
+#appeals .panel-head h2,#staff .panel h3,#logs .panel-head h2,
+#help .panel h2,#actions .panel h2 {
+    font-size:17px!important;
+    font-weight:800!important;
+    letter-spacing:.2px!important;
+}
+#reports .admin-filterbar,#punishments .admin-filterbar,
+#appeals .admin-filterbar,#staff .staff-filterbar,
+#logs .logs-filterbar {
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    margin:16px 0!important;
+    padding:12px;
+    background:#111018;
+    border:1px solid #302b3a;
+    border-radius:8px;
+}
+#reports input,#reports select,#punishments input,#punishments select,
+#appeals input,#appeals select,#staff input,#staff select,
+#logs input,#logs select,#help input,#help select {
+    min-height:36px;
+    padding:9px 12px!important;
+    border-radius:7px!important;
+    background:#100e16!important;
+    border:1px solid #393244!important;
+    color:#eee9f8!important;
+}
+#reports .table-wrap,#punishments .table-wrap,
+#appeals .table-wrap,#logs .table-wrap,#staff .table-wrap {
+    border:1px solid #302b3a!important;
+    border-radius:8px!important;
+    overflow:auto!important;
+    background:#100e16!important;
+}
+#reports .table,#punishments .table,#appeals .table,
+#logs .table,#staff .table {
+    min-width:680px;
+    width:100%;
+}
+#reports .table th,#punishments .table th,#appeals .table th,
+#logs .table th,#staff .table th {
+    padding:13px 11px!important;
+    background:#211c2b!important;
+    color:#bba5ed!important;
+    font-size:10px!important;
+    font-weight:800!important;
+    letter-spacing:.55px;
+}
+#reports .table td,#punishments .table td,#appeals .table td,
+#logs .table td,#staff .table td {
+    padding:12px 11px!important;
+    font-size:12px!important;
+    border-bottom:1px solid #292532!important;
+}
+#reports .table tbody tr:hover,#punishments .table tbody tr:hover,
+#appeals .table tbody tr:hover,#logs .table tbody tr:hover,
+#staff .table tbody tr:hover {
+    background:rgba(147,101,245,.09)!important;
+}
+#reports .status-open,#reports .status-pending,
+#appeals .status-pending {
+    color:#f3c477!important;
+}
+#reports .status-closed,#appeals .status-approved {
+    color:#75d7a2!important;
+}
+#appeals .status-rejected {
+    color:#f08b9c!important;
+}
+#reports .panel-action,#appeals .panel-action {
+    margin:2px;
+    border-radius:6px!important;
+}
+#staff .panel>p {
+    color:#9690a1;
+    font-size:12px;
+}
+#staff .panel>table {
+    width:100%;
+    border-collapse:collapse;
+}
+#staff .panel>table th {
+    text-align:left;
+    padding:12px;
+    background:#211c2b;
+    color:#bba5ed;
+}
+#staff .panel>table td {
+    padding:12px;
+    border-bottom:1px solid #302b3a;
+}
+#help .help-level {
+    padding:15px;
+    margin:10px 0;
+    border:1px solid #393244;
+    border-radius:8px;
+    background:linear-gradient(110deg,#211c2b,#17151e);
+}
+#help .help-level-title {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    margin-bottom:10px;
+    color:#d5c2ff;
+    font-weight:800;
+}
+#help .help-command {
+    display:grid;
+    grid-template-columns:minmax(150px,230px) 1fr;
+    gap:12px;
+    padding:9px 5px;
+    border-top:1px solid #302b3a;
+    font-size:12px;
+}
+#help .help-command code {
+    color:#c5aaff;
+    font-weight:700;
+    overflow-wrap:anywhere;
+}
+#help .help-command small {
+    color:#a29baa;
+    line-height:1.5;
+}
+#help .help-filters {
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    margin:15px 0;
+}
+#help .help-filters input,#help .help-filters select {
+    flex:1;
+    min-width:180px;
+}
+#actions .action-target {
+    padding:14px;
+    margin-bottom:15px;
+    background:#211c2b;
+    border:1px solid #393244;
+    border-radius:8px;
+}
+#actions .action-target strong {
+    color:#c5aaff;
+}
+#actions .action-grid {
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:11px;
+}
+#actions .action-tile {
+    min-height:105px;
+    padding:15px;
+    text-align:left;
+    border:1px solid #393244;
+    border-radius:9px;
+    background:linear-gradient(145deg,#211c2b,#17151e);
+    color:#e9e3f2;
+    cursor:pointer;
+}
+#actions .action-tile:hover {
+    border-color:#9365f5;
+    background:#292136;
+}
+#actions .action-tile b {
+    display:block;
+    margin-bottom:7px;
+    color:#c5aaff;
+    font-size:13px;
+}
+#actions .action-tile small {
+    color:#9b94a6;
+    line-height:1.4;
+}
+#actions .action-tile.danger b {color:#f09aaa}
+#actions .action-note {
+    margin-top:15px;
+    color:#8f899b;
+    font-size:11px;
+}
+#actions .action-empty {
+    padding:13px;
+    color:#aaa1b7;
+    border:1px dashed #50445f;
+    border-radius:8px;
+}
+#adminActionsNav {
+    border-left:2px solid #9365f5!important;
+}
+@media(max-width:1000px) {
+    #actions .action-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+</style>
+<script id="plitkoklad-seven-sections-logic">
+(function(){
+    if (document.getElementById('actions')) return;
+
+    const help = document.getElementById('help');
+    const helpNav = document.querySelector('.nav[data-page="help"]');
+    if (!help || !helpNav) {
+        console.error('[PLITKOKLAD] Не найдена вкладка справки или её навигация.');
+        return;
+    }
+
+    /* Новая кнопка навигации на основе существующего элемента */
+    const nav = helpNav.cloneNode(true);
+    nav.id = 'adminActionsNav';
+    nav.dataset.page = 'actions';
+    nav.classList.remove('active');
+    nav.innerHTML = '<i>⚙</i><span>Действия</span>';
+    helpNav.parentNode.insertBefore(nav, helpNav);
+    nav.addEventListener('click',function(){
+        if(typeof showPage === 'function') showPage('actions');
+    });
+
+    /* Отдельная страница инструментов */
+    const section = document.createElement('div');
+    section.className = 'section';
+    section.id = 'actions';
+    section.innerHTML = `
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Инструменты администратора</h2>
+          <span class="status">Управление игроком</span>
+        </div>
+        <div class="muted">Выбери игрока во вкладке «Игроки», затем используй нужный инструмент.</div>
+        <div class="action-target">
+          <strong>Целевой игрок</strong>
+          <div id="adminActionsTarget" style="margin-top:7px">Игрок не выбран</div>
+          <button class="panel-action" id="adminActionsGoPlayers" style="margin-top:10px">Перейти к игрокам</button>
+        </div>
+        <div class="action-grid">
+          <button class="action-tile" data-action="goto"><b>Телепорт к игроку</b><small>Переместиться к выбранному игроку</small></button>
+          <button class="action-tile" data-action="gethere"><b>Привести игрока</b><small>Переместить выбранного игрока к себе</small></button>
+          <button class="action-tile" data-action="freeze"><b>Заморозить</b><small>Ограничить передвижение игрока</small></button>
+          <button class="action-tile" data-action="unfreeze"><b>Разморозить</b><small>Снять ограничение передвижения</small></button>
+          <button class="action-tile" data-action="heal"><b>Здоровье 100</b><small>Восстановить здоровье игрока</small></button>
+          <button class="action-tile" data-action="armour"><b>Броня 100</b><small>Установить полную броню</small></button>
+          <button class="action-tile" data-action="givecash"><b>Выдать деньги</b><small>Указать сумму для выдачи</small></button>
+          <button class="action-tile" data-action="setdimension"><b>Изменить измерение</b><small>Переместить игрока в другое измерение</small></button>
+          <button class="action-tile danger" data-action="setadmin"><b>Уровень администрации</b><small>Изменить уровень доступа игрока</small></button>
+        </div>
+        <div class="action-note">Доступность каждого действия дополнительно проверяется сервером. Не выдавай права и наказания без соответствующих полномочий.</div>
+      </div>`;
+    help.parentNode.insertBefore(section,help);
+
+    const target = document.getElementById('adminActionsTarget');
+    function updateTarget(){
+        const p = window.selectedAdminPlayer;
+        if(target) target.textContent = p ? (p.name || 'Игрок')+' · ID '+p.id : 'Игрок не выбран';
+    }
+    section.querySelector('#adminActionsGoPlayers').addEventListener('click',function(){
+        if(typeof showPage === 'function') showPage('players');
+    });
+    section.querySelectorAll('[data-action]').forEach(button=>{
+        button.addEventListener('click',function(){
+            updateTarget();
+            if(typeof window.adminToolAction === 'function')
+                window.adminToolAction(button.dataset.action);
+            else if(typeof window.adminPanelNotice === 'function')
+                window.adminPanelNotice('Инструменты ещё не загружены.');
+        });
+    });
+
+    const oldShowPage = window.showPage;
+    if(typeof oldShowPage === 'function'){
+        window.showPage = function(id){
+            oldShowPage(id);
+            if(id === 'actions') updateTarget();
+        };
+    }
+
+    /* Справочник команд. Уровень — минимальный уровень доступа. */
+    const helpPanel = help.querySelector('.panel');
+    if(helpPanel){
+        helpPanel.innerHTML = `
+          <div class="panel-head"><h2>Справочник команд Plitkoklad RP</h2></div>
+          <p class="muted">Команды сгруппированы по минимальному уровню администрации. Фракционные и служебные ограничения указаны отдельно.</p>
+          <div class="help-filters">
+            <input id="helpCommandSearch" placeholder="Поиск команды или описания">
+            <select id="helpCommandLevel">
+              <option value="all">Все уровни</option>
+              <option value="0">0 — Игрок</option>
+              <option value="1">1 — Хелпер</option>
+              <option value="2">2 — Модератор</option>
+              <option value="3">3 — Администратор</option>
+              <option value="4">4 — Старший администратор</option>
+              <option value="5">5 — Владелец</option>
+            </select>
+          </div>
+          <div id="helpCommandList"></div>`;
+    }
+
+    const commands = [
+      [0,'/help','Показать доступную справку.'],
+      [0,'/s [текст]','Сообщение в общий чат. Требуется аккаунт, нельзя писать при муте.'],
+      [0,'/me [действие]','Отыгровка действия персонажа.'],
+      [0,'/do [описание]','Описание ситуации или окружения.'],
+      [0,'/try [действие]','Попытка действия с шансом успеха 50%.'],
+      [0,'/b [текст]','Общий OOC-чат.'],
+      [0,'/appeal [текст]','Подать обжалование наказания. Минимум 10 символов.'],
+      [0,'/f [сообщение]','Чат своей фракции. Требуется состоять во фракции.'],
+      [0,'/tpmp','Записаться на активное мероприятие.'],
+      [0,'/nomp','Покинуть мероприятие.'],
+      [0,'/invite [id]','Пригласить игрока во фракцию. Требуется соответствующий ранг.'],
+      [0,'/uninvite [id]','Исключить игрока из фракции. Требуется соответствующий ранг.'],
+      [0,'/setrank [id] [ранг]','Изменить ранг участника своей фракции. Требуется соответствующий ранг.'],
+      [0,'/revive [id]','Восстановить игрока. Только фракция EMS, ранг от 2.'],
+      [1,'/ahelp','Справка по административным командам.'],
+      [1,'/a [текст]','Административный чат.'],
+      [1,'/admins','Список администрации онлайн.'],
+      [1,'/ans [id] [текст]','Ответить игроку.'],
+      [1,'/stats [id]','Посмотреть статистику игрока.'],
+      [1,'/hp [id] [значение]','Изменить здоровье игрока.'],
+      [1,'/armour [id] [значение]','Изменить броню игрока.'],
+      [1,'/slap [id]','Применить slap к игроку.'],
+      [1,'/goto [id]','Телепортироваться к игроку.'],
+      [1,'/tpbank','Телепорт к Центральному банку.'],
+      [1,'/tpclothes','Телепорт к магазину одежды.'],
+      [1,'/tpsalon','Телепорт к автосалону.'],
+      [1,'/park','Сохранить парковку автомобиля.'],
+      [1,'/givemoney [сумма]','Выдать или изменить сумму денег через серверную экономику.'],
+      [1,'/veh [модель]','Создать транспорт рядом с собой.'],
+      [1,'/pos','Показать текущие координаты и направление.'],
+      [1,'/stopwork','Остановить текущую работу.'],
+      [1,'/members','Посмотреть список участников фракции.'],
+      [1,'/fveh [номер]','Вызвать фракционный транспорт.'],
+      [2,'/tp [x] [y] [z]','Телепортироваться по координатам.'],
+      [2,'/gethere [id]','Переместить игрока к себе.'],
+      [2,'/freeze [id]','Заморозить игрока.'],
+      [2,'/unfreeze [id]','Разморозить игрока.'],
+      [2,'/mute [id] [минуты] [причина]','Выдать мут на срок от 1 до 1440 минут.'],
+      [2,'/unmute [id]','Снять мут.'],
+      [2,'/kick [id] [причина]','Исключить игрока с сервера.'],
+      [2,'/fixveh','Починить транспорт.'],
+      [2,'/delveh','Удалить транспорт.'],
+      [2,'/tpm','Телепорт к точке маркера.'],
+      [2,'/testprop [модель]','Тестовое создание объекта.'],
+      [2,'/cl [comp] [draw] [tex]','Установить компонент одежды.'],
+      [2,'/pr [slot] [draw] [tex]','Установить проп.'],
+      [2,'/maxcl','Показать или применить максимальные значения одежды.'],
+      [2,'/giveitem [id] [предмет] [количество]','Выдать предмет игроку.'],
+      [3,'/ban [id] [дни] [причина]','Заблокировать игрока на 1–3650 дней.'],
+      [3,'/unban [логин]','Снять блокировку с аккаунта.'],
+      [3,'/arez [id]','Административное восстановление игрока.'],
+      [3,'/setdim [id] [измерение]','Изменить измерение игрока.'],
+      [3,'/invis','Переключить невидимость.'],
+      [3,'/god','Переключить режим бессмертия.'],
+      [4,'/givegun [id] [модель] [патроны]','Выдать оружие игроку.'],
+      [4,'/ao [текст]','Объявление администрации.'],
+      [4,'/settime [0–23]','Установить игровое время.'],
+      [4,'/setweather [погода]','Изменить игровую погоду.'],
+      [4,'/skin [id] [модель]','Изменить модель персонажа.'],
+      [4,'/setleader [id] [фракция]','Назначить лидера фракции.'],
+      [5,'/setadmin [id] [0–5]','Изменить уровень администрации. Действуют ограничения иерархии.']
+    ];
+
+    const list = document.getElementById('helpCommandList');
+    const search = document.getElementById('helpCommandSearch');
+    const level = document.getElementById('helpCommandLevel');
+    function renderCommands(){
+        const q = (search.value || '').trim().toLowerCase();
+        const selected = level.value;
+        const filtered = commands.filter(c=>
+            (selected === 'all' || String(c[0]) === selected) &&
+            (!q || (c[1]+' '+c[2]).toLowerCase().includes(q))
+        );
+        list.replaceChildren();
+        for(let i=0;i<=5;i++){
+            const group = filtered.filter(c=>c[0]===i);
+            if(!group.length) continue;
+            const block = document.createElement('div');
+            block.className = 'help-level';
+            const heading = document.createElement('div');
+            heading.className = 'help-level-title';
+            heading.textContent = ['Игрок','Хелпер','Модератор','Администратор','Старший администратор','Владелец'][i]+' · уровень '+i;
+            block.appendChild(heading);
+            group.forEach(c=>{
+                const row = document.createElement('div');
+                row.className = 'help-command';
+                const code = document.createElement('code');
+                code.textContent = c[1];
+                const desc = document.createElement('small');
+                desc.textContent = c[2];
+                row.append(code,desc);
+                block.appendChild(row);
+            });
+            list.appendChild(block);
+        }
+        if(!filtered.length){
+            list.textContent = 'Команды по заданному запросу не найдены.';
+        }
+    }
+    search.addEventListener('input',renderCommands);
+    level.addEventListener('change',renderCommands);
+    renderCommands();
+
+    if(!Object.prototype.hasOwnProperty.call(window.titles || {},'actions')){
+        if(typeof titles === 'object') titles.actions = 'Действия';
+    }
+    updateTarget();
+})();
+</script>
+<style id="PLITKOKLAD_FINAL_CENTERED_REDESIGN">
+
+/* Прозрачная игровая область */
+html, body {
+    width:100% !important;
+    height:100% !important;
+    margin:0 !important;
+    padding:0 !important;
+    overflow:hidden !important;
+    background:transparent !important;
+    background-color:transparent !important;
+}
+
+body::before {
+    display:none !important;
+    content:none !important;
+    background:transparent !important;
+}
+
+/* Центральное окно */
+.app {
+    position:fixed !important;
+    left:50% !important;
+    top:50% !important;
+    transform:translate(-50%,-50%) !important;
+
+    width:90vw !important;
+    height:88vh !important;
+    max-width:1600px !important;
+    max-height:960px !important;
+    min-width:900px !important;
+    min-height:560px !important;
+
+    margin:0 !important;
+    padding:0 !important;
+    display:flex !important;
+    box-sizing:border-box !important;
+
+    overflow:hidden !important;
+    border:1px solid #393047 !important;
+    border-radius:15px !important;
+    background:#111017 !important;
+    box-shadow:0 22px 80px rgba(0,0,0,.58),
+               0 0 35px rgba(126,82,210,.10) !important;
+}
+
+/* Боковая навигация */
+.app > .sidebar {
+    flex:0 0 205px !important;
+    width:205px !important;
+    min-width:205px !important;
+    max-width:205px !important;
+    box-sizing:border-box !important;
+    padding:20px 12px !important;
+    background:#15121c !important;
+    border-right:1px solid #30283c !important;
+}
+
+.sidebar .logo {
+    color:#f2edff !important;
+    font-size:18px !important;
+    letter-spacing:1.2px !important;
+    padding:8px 10px 24px !important;
+}
+
+.sidebar .logo span {
+    color:#a987ff !important;
+}
+
+.sidebar .caption {
+    color:#71677f !important;
+    font-size:10px !important;
+    letter-spacing:1.5px !important;
+}
+
+.sidebar .nav {
+    min-height:38px !important;
+    box-sizing:border-box !important;
+    padding:10px 11px !important;
+    margin:3px 0 !important;
+    border:1px solid transparent !important;
+    border-radius:8px !important;
+    color:#aaa2b8 !important;
+    font-size:12px !important;
+    transition:background .15s,border-color .15s,color .15s !important;
+}
+
+.sidebar .nav:hover {
+    color:#f2edff !important;
+    background:#211b2c !important;
+    border-color:#342a46 !important;
+}
+
+.sidebar .nav.active {
+    color:#d7c6ff !important;
+    background:linear-gradient(100deg,#302344,#211a2d) !important;
+    border:1px solid #574174 !important;
+    border-left:3px solid #a987ff !important;
+    padding-left:9px !important;
+}
+
+.sidebar .nav i {
+    color:#b49aff !important;
+}
+
+/* Рабочая область */
+.app > .main {
+    flex:1 1 auto !important;
+    min-width:0 !important;
+    height:100% !important;
+    box-sizing:border-box !important;
+    padding:23px 27px !important;
+    overflow-y:auto !important;
+    overflow-x:hidden !important;
+    background:linear-gradient(145deg,#17141e,#111017 65%) !important;
+}
+
+.main > .top {
+    margin-bottom:22px !important;
+    padding-bottom:15px !important;
+    border-bottom:1px solid #30283a !important;
+}
+
+.main h1 {
+    color:#f2edfa !important;
+    font-size:23px !important;
+    font-weight:750 !important;
+}
+
+.main .sub {
+    color:#898095 !important;
+}
+
+.main .status {
+    color:#a8e8c2 !important;
+    background:#19291f !important;
+    border:1px solid #294936 !important;
+    border-radius:20px !important;
+}
+
+.main .close {
+    color:#d8d0e3 !important;
+    background:#211c29 !important;
+    border:1px solid #40364e !important;
+    border-radius:8px !important;
+}
+
+.main .close:hover {
+    background:#30263e !important;
+    border-color:#8062ad !important;
+}
+
+/* Семь обновляемых разделов */
+#reports, #punishments, #appeals, #staff, #logs, #help, #actions {
+    min-width:0 !important;
+    color:#e9e3f1 !important;
+}
+
+#reports .panel,
+#punishments .panel,
+#appeals .panel,
+#staff .panel,
+#logs .panel,
+#help .panel,
+#actions .panel {
+    box-sizing:border-box !important;
+    padding:18px !important;
+    margin-bottom:15px !important;
+    background:linear-gradient(145deg,#1d1926,#191620) !important;
+    border:1px solid #393044 !important;
+    border-radius:12px !important;
+    box-shadow:0 8px 22px rgba(0,0,0,.16) !important;
+}
+
+#reports h2,
+#punishments h2,
+#appeals h2,
+#staff h2,
+#logs h2,
+#help h2,
+#actions h2 {
+    color:#eee7fa !important;
+    font-size:16px !important;
+    font-weight:700 !important;
+}
+
+#reports .muted,
+#punishments .muted,
+#appeals .muted,
+#staff .muted,
+#logs .muted,
+#help .muted,
+#actions .muted {
+    color:#92889f !important;
+}
+
+/* Поиск, фильтры и поля */
+#reports input,
+#reports select,
+#punishments input,
+#punishments select,
+#appeals input,
+#appeals select,
+#staff input,
+#staff select,
+#logs input,
+#logs select,
+#help input,
+#help select,
+#actions input,
+#actions select,
+#actions textarea {
+    min-height:37px !important;
+    box-sizing:border-box !important;
+    padding:9px 11px !important;
+    color:#eee8f5 !important;
+    background:#121019 !important;
+    border:1px solid #40364e !important;
+    border-radius:8px !important;
+    outline:none !important;
+}
+
+#reports input:focus,
+#reports select:focus,
+#punishments input:focus,
+#punishments select:focus,
+#appeals input:focus,
+#appeals select:focus,
+#staff input:focus,
+#staff select:focus,
+#logs input:focus,
+#logs select:focus,
+#help input:focus,
+#help select:focus,
+#actions input:focus,
+#actions select:focus,
+#actions textarea:focus {
+    border-color:#a987ff !important;
+    box-shadow:0 0 0 2px rgba(169,135,255,.12) !important;
+}
+
+/* Таблицы */
+#reports .table-wrap,
+#punishments .table-wrap,
+#appeals .table-wrap,
+#staff .table-wrap,
+#logs .table-wrap {
+    width:100% !important;
+    overflow:auto !important;
+    border:1px solid #342c40 !important;
+    border-radius:9px !important;
+}
+
+#reports table,
+#punishments table,
+#appeals table,
+#staff table,
+#logs table {
+    width:100% !important;
+    border-collapse:collapse !important;
+    background:#17141e !important;
+}
+
+#reports th, #punishments th, #appeals th,
+#staff th, #logs th {
+    padding:12px 11px !important;
+    color:#bba9d8 !important;
+    background:#211b2b !important;
+    border-bottom:1px solid #40354e !important;
+    text-align:left !important;
+    font-size:11px !important;
+    font-weight:700 !important;
+    text-transform:uppercase !important;
+    letter-spacing:.45px !important;
+}
+
+#reports td, #punishments td, #appeals td,
+#staff td, #logs td {
+    padding:11px !important;
+    color:#d9d2e2 !important;
+    border-bottom:1px solid #2d2736 !important;
+    font-size:12px !important;
+}
+
+#reports tbody tr:hover,
+#punishments tbody tr:hover,
+#appeals tbody tr:hover,
+#staff tbody tr:hover,
+#logs tbody tr:hover {
+    background:#211b2c !important;
+}
+
+#reports tbody tr:last-child td,
+#punishments tbody tr:last-child td,
+#appeals tbody tr:last-child td,
+#staff tbody tr:last-child td,
+#logs tbody tr:last-child td {
+    border-bottom:0 !important;
+}
+
+/* Кнопки действий */
+#reports button,
+#punishments button,
+#appeals button,
+#staff button,
+#logs button,
+#help button,
+#actions button {
+    min-height:32px !important;
+    padding:7px 11px !important;
+    color:#e9e0f6 !important;
+    background:#30263e !important;
+    border:1px solid #59456f !important;
+    border-radius:7px !important;
+    font-size:11px !important;
+    font-weight:650 !important;
+    cursor:pointer !important;
+    transition:background .15s,border-color .15s !important;
+}
+
+#reports button:hover,
+#punishments button:hover,
+#appeals button:hover,
+#staff button:hover,
+#logs button:hover,
+#help button:hover,
+#actions button:hover {
+    background:#45345d !important;
+    border-color:#a987ff !important;
+}
+
+#reports .panel-action.danger,
+#appeals .panel-action.danger {
+    color:#ffb5bd !important;
+    background:#351d27 !important;
+    border-color:#74404c !important;
+}
+
+/* Статусы */
+#reports .status-open,
+#punishments .status-open {
+    color:#ffc77c !important;
+}
+
+#reports .status-claimed {
+    color:#9cc8ff !important;
+}
+
+#reports .status-closed,
+#appeals .status-approved {
+    color:#8ee0ad !important;
+}
+
+#appeals .status-rejected {
+    color:#ff969e !important;
+}
+
+/* Персонал */
+#staff .activity,
+#help .activity {
+    padding:12px 13px !important;
+    margin:7px 0 !important;
+    background:#211b2b !important;
+    border:1px solid #382e45 !important;
+    border-radius:9px !important;
+}
+
+#staff .activity small,
+#help .activity small {
+    color:#968ba4 !important;
+}
+
+/* Действия */
+#actions button {
+    min-height:42px !important;
+    padding:10px 15px !important;
+    background:linear-gradient(120deg,#38294e,#292136) !important;
+    border-color:#665080 !important;
+    font-size:12px !important;
+}
+
+#actions button:hover {
+    background:linear-gradient(120deg,#594078,#3a2b50) !important;
+}
+
+/* Справка */
+#help .activity b {
+    color:#d9c8ff !important;
+}
+
+#help .activity small {
+    display:block !important;
+    margin-top:5px !important;
+    line-height:1.5 !important;
+}
+
+/* Скролл */
+.app > .main::-webkit-scrollbar,
+.app > .sidebar::-webkit-scrollbar,
+#reports .table-wrap::-webkit-scrollbar,
+#punishments .table-wrap::-webkit-scrollbar,
+#appeals .table-wrap::-webkit-scrollbar,
+#staff .table-wrap::-webkit-scrollbar,
+#logs .table-wrap::-webkit-scrollbar {
+    width:6px !important;
+    height:6px !important;
+}
+
+.app > .main::-webkit-scrollbar-thumb,
+.app > .sidebar::-webkit-scrollbar-thumb {
+    background:#55466b !important;
+    border-radius:8px !important;
+}
+
+@media(max-width:1050px) {
+    .app {
+        width:96vw !important;
+        height:94vh !important;
+        min-width:0 !important;
+    }
+
+    .app > .sidebar {
+        flex-basis:175px !important;
+        width:175px !important;
+        min-width:175px !important;
+    }
+
+    .app > .main {
+        padding:15px !important;
+    }
+}
+
+</style>
+<script id="REMOVE_REDUNDANT_ACTIONS_TAB">
+(function () {
+    const nav = document.getElementById('adminActionsNav');
+    const section = document.getElementById('actions');
+
+    if (nav) nav.remove();
+    if (section) section.remove();
+
+    const title = document.getElementById('pageTitle');
+    if (title && title.textContent.trim() === 'Действия') {
+        title.textContent = 'Обзор';
+    }
+})();
+</script>
+<style id="PLITKOKLAD_SIX_SECTIONS_REF_DESIGN">
+/* Единый стиль разделов по образцу Транспорта и Фракций */
+#reports, #punishments, #appeals, #staff, #logs, #help {
+    padding-bottom: 24px;
+}
+#reports .panel, #punishments .panel, #appeals .panel,
+#staff .panel, #logs .panel, #help .panel {
+    background: linear-gradient(145deg, #171923, #101219) !important;
+    border: 1px solid rgba(157, 125, 255, .19) !important;
+    border-radius: 15px !important;
+    padding: 20px !important;
+    box-shadow: 0 12px 32px rgba(0,0,0,.2) !important;
+    min-width: 0;
+}
+#reports .ref-card-heading, #punishments .ref-card-heading,
+#appeals .ref-card-heading, #staff .ref-card-heading,
+#logs .ref-card-heading, #help .ref-card-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 14px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid rgba(255,255,255,.07);
+}
+#reports .ref-kicker, #punishments .ref-kicker,
+#appeals .ref-kicker, #staff .ref-kicker,
+#logs .ref-kicker, #help .ref-kicker {
+    display: block;
+    color: #a78bfa;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    margin-bottom: 5px;
+}
+#reports .ref-card-heading h2, #punishments .ref-card-heading h2,
+#appeals .ref-card-heading h2, #staff .ref-card-heading h2,
+#logs .ref-card-heading h2, #help .ref-card-heading h2 {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 750;
+    color: #f3f0ff;
+}
+#reports .ref-icon, #punishments .ref-icon,
+#appeals .ref-icon, #staff .ref-icon,
+#logs .ref-icon, #help .ref-icon {
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
+    color: #c4b5fd;
+    background: rgba(139,92,246,.13);
+    border: 1px solid rgba(167,139,250,.2);
+    font-size: 20px;
+}
+#reports .muted, #punishments .muted, #appeals .muted,
+#staff .muted, #logs .muted, #help .muted {
+    color: #9695a8;
+}
+#reports .admin-filterbar, #punishments .admin-filterbar,
+#appeals .admin-filterbar, #staff .ref-filter-grid,
+#logs .ref-filter-grid, #help .help-filters {
+    display: grid !important;
+    grid-template-columns: minmax(200px, 1fr) minmax(160px, 230px);
+    gap: 10px !important;
+    margin: 16px 0 !important;
+    padding: 12px;
+    background: rgba(255,255,255,.025);
+    border: 1px solid rgba(255,255,255,.055);
+    border-radius: 12px;
+}
+#reports input, #reports select, #punishments input, #punishments select,
+#appeals input, #appeals select, #staff input, #staff select,
+#logs input, #logs select, #help input, #help select {
+    box-sizing: border-box;
+    min-width: 0;
+    width: 100%;
+    min-height: 40px;
+    padding: 9px 12px;
+    color: #eeeafa;
+    background: #10121a;
+    border: 1px solid #343044;
+    border-radius: 9px;
+    outline: none;
+}
+#reports input:focus, #reports select:focus,
+#punishments input:focus, #punishments select:focus,
+#appeals input:focus, #appeals select:focus,
+#staff input:focus, #staff select:focus,
+#logs input:focus, #logs select:focus,
+#help input:focus, #help select:focus {
+    border-color: #9575ed;
+    box-shadow: 0 0 0 3px rgba(139,92,246,.12);
+}
+#reports .table-wrap, #punishments .table-wrap,
+#appeals .table-wrap, #staff .ref-table-wrap,
+#logs .table-wrap {
+    overflow-x: auto;
+    border: 1px solid rgba(255,255,255,.07);
+    border-radius: 12px;
+    background: rgba(8,9,14,.32);
+}
+#reports table, #punishments table, #appeals table,
+#staff table, #logs table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    min-width: 650px;
+}
+#reports th, #punishments th, #appeals th,
+#staff th, #logs th {
+    padding: 13px 12px;
+    color: #aaa3c2;
+    background: #191824;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .7px;
+    text-align: left;
+    white-space: nowrap;
+    border-bottom: 1px solid rgba(255,255,255,.08);
+}
+#reports td, #punishments td, #appeals td,
+#staff td, #logs td {
+    padding: 12px;
+    color: #e5e2ef;
+    font-size: 12px;
+    border-bottom: 1px solid rgba(255,255,255,.045);
+    vertical-align: middle;
+}
+#reports tbody tr:hover, #punishments tbody tr:hover,
+#appeals tbody tr:hover, #staff tbody tr:hover,
+#logs tbody tr:hover {
+    background: rgba(139,92,246,.055);
+}
+#reports tbody tr:last-child td, #punishments tbody tr:last-child td,
+#appeals tbody tr:last-child td, #staff tbody tr:last-child td,
+#logs tbody tr:last-child td {
+    border-bottom: 0;
+}
+#reports button, #punishments button, #appeals button,
+#staff button, #logs button {
+    border-radius: 9px;
+}
+#staff .ref-action-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+    margin: 12px 0;
+}
+#staff .ref-action-row button {
+    min-height: 38px;
+    padding: 9px 14px;
+}
+#help .help-level {
+    margin-top: 13px;
+    padding: 15px;
+    background: linear-gradient(145deg, rgba(139,92,246,.075), rgba(255,255,255,.018));
+    border: 1px solid rgba(167,139,250,.15);
+    border-radius: 12px;
+}
+#help .help-level-title {
+    color: #c4b5fd;
+    font-size: 13px;
+    font-weight: 800;
+    margin-bottom: 10px;
+}
+#help .help-command {
+    display: grid;
+    grid-template-columns: minmax(180px, 260px) minmax(0,1fr);
+    gap: 12px;
+    align-items: center;
+    padding: 10px 11px;
+    border-top: 1px solid rgba(255,255,255,.055);
+}
+#help .help-command code {
+    color: #d7c8ff;
+    background: rgba(139,92,246,.11);
+    border: 1px solid rgba(167,139,250,.13);
+    border-radius: 7px;
+    padding: 7px 9px;
+    overflow-wrap: anywhere;
+}
+#help .help-command small {
+    color: #aaa8b8;
+    font-size: 12px;
+    line-height: 1.5;
+}
+@media(max-width:850px) {
+    #reports .admin-filterbar, #punishments .admin-filterbar,
+    #appeals .admin-filterbar, #staff .ref-filter-grid,
+    #logs .ref-filter-grid, #help .help-filters {
+        grid-template-columns: 1fr;
+    }
+    #help .help-command {
+        grid-template-columns: 1fr;
+        gap: 6px;
+    }
+}
+</style>
+<script id="PLITKOKLAD_SIX_SECTIONS_REF_DESIGN">
+(function () {
+    const configs = {
+        reports:     { kicker: 'REPORT CENTER', icon: '▤' },
+        punishments: { kicker: 'PUNISHMENT HISTORY', icon: '⚖' },
+        appeals:     { kicker: 'APPEAL MANAGEMENT', icon: '◈' },
+        staff:       { kicker: 'TEAM MANAGEMENT', icon: '♙' },
+        logs:        { kicker: 'ADMIN ACTIVITY', icon: '⌁' },
+        help:        { kicker: 'COMMAND REFERENCE', icon: '⌘' }
+    };
+
+    Object.keys(configs).forEach(function (id) {
+        const section = document.getElementById(id);
+        if (!section) return;
+
+        const panel = section.querySelector('.panel');
+        if (!panel) return;
+
+        panel.classList.add('ref-section-card');
+
+        let heading = panel.querySelector(':scope > .panel-head');
+        if (id === 'staff') {
+            const oldTitle = panel.querySelector(':scope > h3');
+            if (oldTitle) {
+                heading = document.createElement('div');
+                heading.className = 'ref-card-heading';
+
+                const titleBox = document.createElement('div');
+                const kicker = document.createElement('span');
+                kicker.className = 'ref-kicker';
+                kicker.textContent = configs[id].kicker;
+
+                const h2 = document.createElement('h2');
+                h2.textContent = oldTitle.textContent;
+                titleBox.append(kicker, h2);
+                heading.appendChild(titleBox);
+
+                const icon = document.createElement('span');
+                icon.className = 'ref-icon';
+                icon.textContent = configs[id].icon;
+                heading.appendChild(icon);
+
+                oldTitle.replaceWith(heading);
+            }
+
+            const buttons = Array.from(panel.querySelectorAll(':scope > button'));
+            if (buttons.length) {
+                const actions = document.createElement('div');
+                actions.className = 'ref-action-row';
+                buttons.forEach(button => actions.appendChild(button));
+                const currentHeading = panel.querySelector(':scope > .ref-card-heading');
+                if (currentHeading) currentHeading.after(actions);
+                else panel.prepend(actions);
+            }
+        } else if (heading) {
+            heading.classList.add('ref-card-heading');
+
+            const title = heading.querySelector('h2');
+            if (title) {
+                const titleBox = document.createElement('div');
+                const kicker = document.createElement('span');
+                kicker.className = 'ref-kicker';
+                kicker.textContent = configs[id].kicker;
+                titleBox.append(kicker, title);
+                heading.insertBefore(titleBox, heading.firstChild);
+            }
+
+            if (!heading.querySelector('.ref-icon')) {
+                const icon = document.createElement('span');
+                icon.className = 'ref-icon';
+                icon.textContent = configs[id].icon;
+                heading.appendChild(icon);
+            }
+        } else {
+            const title = panel.querySelector('h2');
+            if (title) {
+                heading = document.createElement('div');
+                heading.className = 'ref-card-heading';
+                const titleBox = document.createElement('div');
+                const kicker = document.createElement('span');
+                kicker.className = 'ref-kicker';
+                kicker.textContent = configs[id].kicker;
+                titleBox.append(kicker, title);
+                heading.appendChild(titleBox);
+
+                const icon = document.createElement('span');
+                icon.className = 'ref-icon';
+                icon.textContent = configs[id].icon;
+                heading.appendChild(icon);
+                panel.insertBefore(heading, panel.firstChild);
+            }
+        }
+
+        const filter = panel.querySelector('input[id$="Search"]')?.parentElement;
+        if (filter && filter.querySelector('select')) {
+            filter.classList.add('ref-filter-grid');
+        }
+
+        if (id === 'staff') {
+            const table = panel.querySelector('table');
+            if (table && !table.parentElement.classList.contains('ref-table-wrap')) {
+                const wrap = document.createElement('div');
+                wrap.className = 'ref-table-wrap';
+                table.before(wrap);
+                wrap.appendChild(table);
+            }
+        }
+    });
+})();
+</script>
 </body>
 </html>
 

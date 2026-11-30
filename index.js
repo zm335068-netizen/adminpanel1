@@ -1007,6 +1007,10 @@ mp.events.add('cef:adminPanel:toolAction', (action, targetId, extraJson) => {
     if (!adminBrowser || localAdminLevel < 1) return;
     mp.events.callRemote('server:admin:toolAction', action, targetId, extraJson || '{}');
 });
+mp.events.add('cef:adminPanel:demorganAction', (action, targetId, minutes, reason) => {
+    if (!adminBrowser || localAdminLevel < 2) return;
+    mp.events.callRemote('server:admin:demorganAction', action, targetId, minutes || '0', reason || '');
+});
 mp.events.add('cef:adminPanel:vehicleTool', (action, targetId, model) => {
     if (!adminBrowser || localAdminLevel < 2) return;
     mp.events.callRemote('server:admin:vehicleTool', action, targetId, model || '');
