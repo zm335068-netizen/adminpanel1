@@ -1,0 +1,565 @@
+function render() {
+    const sections = [
+        {id:"notifications", icon:"в—‰", title:"РЈРІРµРґРѕРјР»РµРЅРёСЏ", items:[
+            ["notifications","РЈРІРµРґРѕРјР»РµРЅРёСЏ"]
+        ]},
+        {id:"character", icon:"в™™", title:"РџРµСЂСЃРѕРЅР°Р¶", items:[
+            ["profile","РћР±Р·РѕСЂ"],
+            ["property","РРјСѓС‰РµСЃС‚РІРѕ"],
+            ["workskills","Р Р°Р±РѕС‚С‹ Рё РЅР°РІС‹РєРё"],
+            ["history","РСЃС‚РѕСЂРёСЏ РѕРїРµСЂР°С†РёР№"],
+            ["questline","РљРІРµСЃС‚РѕРІР°СЏ Р»РёРЅРёСЏ"],
+            ["statistics","РЎС‚Р°С‚РёСЃС‚РёРєР°"]
+        ]},
+        {id:"progress", icon:"в—€", title:"РџСЂРѕРіСЂРµСЃСЃ", items:[
+            ["quests","Р—Р°РґР°РЅРёСЏ"],
+            ["achievements","Р”РѕСЃС‚РёР¶РµРЅРёСЏ"],
+            ["ratings","Р РµР№С‚РёРЅРі"],
+            ["punishments","РСЃС‚РѕСЂРёСЏ РЅР°РєР°Р·Р°РЅРёР№"]
+        ]},
+        {id:"store", icon:"в–Ј", title:"РњР°РіР°Р·РёРЅ", items:[
+            ["topup","РџРѕРїРѕР»РЅРёС‚СЊ СЃС‡С‘С‚"],
+            ["starter","РЎС‚Р°СЂС‚РѕРІС‹Рµ РЅР°Р±РѕСЂС‹"],
+            ["dpitems","РўРѕРІР°СЂС‹ Р·Р° DP"],
+            ["cases","РљРµР№СЃС‹"],
+            ["warehouse","РЎРєР»Р°Рґ РїСЂРёР·РѕРІ"],
+            ["rewards","РќР°РіСЂР°РґС‹"],
+            ["promocodes","РџСЂРѕРјРѕРєРѕРґС‹"]
+        ]},
+        {id:"settings", icon:"вљ™", title:"РќР°СЃС‚СЂРѕР№РєРё", items:[
+            ["settings","РРЅС‚РµСЂС„РµР№СЃ"],
+            ["game","РРіСЂР° Рё Р·РІСѓРє"],
+            ["controls","РЈРїСЂР°РІР»РµРЅРёРµ"],
+            ["speedometer","РЎРїРёРґРѕРјРµС‚СЂ"],
+            ["appearance","Р’РЅРµС€РЅРёР№ РІРёРґ"],
+            ["chat","Р§Р°С‚"],
+            ["playerlabels","РќР°Рґ РёРіСЂРѕРєР°РјРё"],
+            ["vehiclenames","РќР°Р·РІР°РЅРёСЏ РјР°С€РёРЅ"]
+        ]},
+        {id:"support", icon:"вњ‰", title:"РџРѕРґРґРµСЂР¶РєР°", items:[
+            ["updates","РћР±РЅРѕРІР»РµРЅРёСЏ СЃРµСЂРІРµСЂР°"],
+            ["support","РћР±СЂР°С‰РµРЅРёРµ"],
+            ["help","РџРѕРјРѕС‰СЊ"],
+            ["faq","Р§Р°СЃС‚С‹Рµ РІРѕРїСЂРѕСЃС‹"]
+        ]},
+        {id:"account", icon:"в–Ј", title:"РђРєРєР°СѓРЅС‚", items:[
+            ["account","РњРѕР№ Р°РєРєР°СѓРЅС‚"]
+        ]}
+    ];
+
+    const data = menuData || {};
+    const pageInfo = pages[currentPage] || [
+        currentPage === "account" ? "РђРєРєР°СѓРЅС‚" : "Р Р°Р·РґРµР»",
+        "РРЅС„РѕСЂРјР°С†РёСЏ Рё РЅР°СЃС‚СЂРѕР№РєРё РїРµСЂСЃРѕРЅР°Р¶Р°",
+        "PLITKOKLAD RP", []
+    ];
+
+    const section = sections.find(s => s.items.some(i => i[0] === currentPage));
+    if (section && !expandedGroup) expandedGroup = section.id;
+
+    const escHtml = value => esc(String(value ?? ""));
+    const money = value => Number(value || 0).toLocaleString("ru-RU");
+
+    const panel = (title, body, extra = "") => `
+        <section class="rf-panel ${extra}">
+            <div class="rf-panel-title">${title}</div>
+            ${body}
+        </section>`;
+
+    const empty = (message) => `<div class="rf-empty">${message}</div>`;
+
+    const toggle = (title, description, key, value = false) => `
+        <div class="rf-setting-row">
+            <div class="rf-setting-info">
+                <b>${title}</b><small>${description}</small>
+            </div>
+            <button class="rf-switch ${value ? "on" : ""}" data-toggle="${key}">
+                <span></span>
+            </button>
+        </div>`;
+
+    const rows = (items) => items.map(item => `
+        <div class="rf-data-row">
+            <span>${escHtml(item.label)}</span>
+            <b>${escHtml(item.value ?? "вЂ”")}</b>
+        </div>`).join("");
+
+    const action = (label, key, cls = "") =>
+        `<button class="rf-button ${cls}" data-action="${key}">${label}</button>`;
+
+    const list = (items, emptyText) => {
+        if (!Array.isArray(items) || !items.length) return empty(emptyText);
+        return items.map((item, index) => `
+            <button class="rf-list-item" data-index="${index}" data-list-select>
+                <span class="rf-list-number">${String(index + 1).padStart(2,"0")}</span>
+                <span class="rf-list-info">
+                    <b>${escHtml(item.title || item.name || "Р­Р»РµРјРµРЅС‚")}</b>
+                    <small>${escHtml(item.description || item.status || "")}</small>
+                </span>
+                <span class="rf-list-value">${escHtml(item.reward || item.progress || "")}</span>
+            </button>`).join("");
+    };
+
+    let content = "";
+
+    switch (currentPage) {
+        case "profile":
+            content = `
+                <div class="rf-metric-strip">
+                    <div class="rf-metric"><small>РР“Р РћР’РћР™ ID</small><b>${escHtml(data.staticId ?? data.id ?? "вЂ”")}</b></div>
+                    <div class="rf-metric"><small>РќРђР›РР§РќР«Р•</small><b>${money(data.money)} $</b></div>
+                    <div class="rf-metric"><small>Р‘РђРќРљ</small><b>${money(data.bank)} $</b></div>
+                    <div class="rf-metric"><small>РћР Р“РђРќРР—РђР¦РРЇ</small><b>${escHtml(data.faction || "РќРµС‚")}</b></div>
+                </div>
+                <div class="rf-columns">
+                    ${panel("Р”РђРќРќР«Р• РџР•Р РЎРћРќРђР–Рђ", rows([
+                        {label:"РРјСЏ",value:data.name},
+                        {label:"РРіСЂРѕРІРѕР№ ID",value:data.id},
+                        {label:"РЈСЂРѕРІРµРЅСЊ Р°РґРјРёРЅРёСЃС‚СЂР°С‚РѕСЂР°",value:data.adminLevel},
+                        {label:"Р Р°РЅРі",value:data.rank}
+                    ]))}
+                    ${panel("Р›РР¦Р•РќР—РР", list(data.licenses,"РРЅС„РѕСЂРјР°С†РёСЏ Рѕ Р»РёС†РµРЅР·РёСЏС… РїРѕРєР° РЅРµРґРѕСЃС‚СѓРїРЅР°"))}
+                    ${panel("Р РђР‘РћРўРђ Р РќРђР’Р«РљР", list(data.skills,"Р”Р°РЅРЅС‹Рµ Рѕ РЅР°РІС‹РєР°С… РїРѕРєР° РЅРµРґРѕСЃС‚СѓРїРЅС‹"))}
+                    ${panel("РћР Р“РђРќРР—РђР¦РРЇ", rows([
+                        {label:"Р¤СЂР°РєС†РёСЏ",value:data.faction},
+                        {label:"Р Р°РЅРі",value:data.rank}
+                    ]))}
+                    ${panel("РўР РђРќРЎРџРћР Рў", list(data.vehicles,"РўСЂР°РЅСЃРїРѕСЂС‚ РЅРµ РЅР°Р№РґРµРЅ"))}
+                    ${panel("РРњРЈР©Р•РЎРўР’Рћ", list(data.properties,"РРјСѓС‰РµСЃС‚РІРѕ РЅРµ РЅР°Р№РґРµРЅРѕ"))}
+                </div>`;
+            break;
+
+        case "property":
+            content = panel("РњРћРЃ РРњРЈР©Р•РЎРўР’Рћ", list(data.properties,"РЈ РІР°СЃ РїРѕРєР° РЅРµС‚ РґРѕСЃС‚СѓРїРЅРѕРіРѕ РёРјСѓС‰РµСЃС‚РІР°"));
+            break;
+
+        case "workskills":
+            content = panel("Р РђР‘РћРўР« Р РќРђР’Р«РљР", list(data.skills,"РРЅС„РѕСЂРјР°С†РёСЏ Рѕ СЂР°Р±РѕС‚Р°С… Рё РЅР°РІС‹РєР°С… РїРѕРєР° РЅРµРґРѕСЃС‚СѓРїРЅР°"));
+            break;
+
+        case "history":
+            content = panel("РРЎРўРћР РРЇ РћРџР•Р РђР¦РР™", list(data.transactions,"РСЃС‚РѕСЂРёСЏ РѕРїРµСЂР°С†РёР№ РїРѕРєР° РЅРµРґРѕСЃС‚СѓРїРЅР°"));
+            break;
+
+        case "questline":
+        case "quests":
+            content = `
+                <div class="rf-columns rf-quest-layout">
+                    ${panel("РЎРџРРЎРћРљ Р—РђР”РђРќРР™", list(data.quests,"РЎРїРёСЃРѕРє Р·Р°РґР°РЅРёР№ РѕР¶РёРґР°РµС‚ РїРѕРґРєР»СЋС‡РµРЅРёСЏ СЃРµСЂРІРµСЂРЅС‹С… РґР°РЅРЅС‹С…"))}
+                    ${panel("Р’Р«Р‘Р РђРќРќРћР• Р—РђР”РђРќРР•", `
+                        <div class="rf-detail-placeholder">
+                            <div class="rf-large-icon">вљ‘</div>
+                            <b>Р’С‹Р±РµСЂРёС‚Рµ Р·Р°РґР°РЅРёРµ</b>
+                            <p>РћРїРёСЃР°РЅРёРµ, СЌС‚Р°РїС‹ РІС‹РїРѕР»РЅРµРЅРёСЏ Рё РЅР°РіСЂР°РґР° РїРѕСЏРІСЏС‚СЃСЏ РїРѕСЃР»Рµ РІС‹Р±РѕСЂР° Р·Р°РґР°РЅРёСЏ.</p>
+                            ${action("РџРѕРєР°Р·Р°С‚СЊ РЅР° РєР°СЂС‚Рµ","quest-map")}
+                            ${action("РћС‚СЃР»РµР¶РёРІР°С‚СЊ РЅР° СЌРєСЂР°РЅРµ","quest-track")}
+                        </div>`)}
+                </div>`;
+            break;
+
+        case "achievements":
+            content = `
+                <div class="rf-filter-row">
+                    ${["Р’СЃРµ","РћР±С‰РёРµ","Р Р°Р±РѕС‚Р°","РђРєС‚РёРІРЅРѕСЃС‚СЊ","РљРѕР»Р»РµРєС†РёСЏ"].map((x,i) =>
+                        `<button class="rf-filter ${i===0?"active":""}" data-filter="${x}">${x}</button>`).join("")}
+                </div>
+                <div class="rf-grid">
+                    ${(Array.isArray(data.achievements) ? data.achievements : []).map(a => `
+                        ${panel(escHtml(a.title || "Р”РѕСЃС‚РёР¶РµРЅРёРµ"), `
+                            <p>${escHtml(a.description || "")}</p>
+                            <div class="rf-progress"><span style="width:${Math.max(0,Math.min(100,Number(a.percent)||0))}%"></span></div>
+                            <small>${escHtml(a.progress || "")}</small>
+                            <b class="rf-purple">${escHtml(a.reward || "")}</b>`)}`).join("")}
+                </div>
+                ${!data.achievements?.length ? empty("Р”Р°РЅРЅС‹Рµ РґРѕСЃС‚РёР¶РµРЅРёР№ РїРѕРєР° РЅРµ Р·Р°РіСЂСѓР¶РµРЅС‹") : ""}`;
+            break;
+
+        case "badges":
+            content = panel("РњРћРЇ РљРћР›Р›Р•РљР¦РРЇ", list(data.badges,"РЈ РІР°СЃ РїРѕРєР° РЅРµС‚ РїРѕР»СѓС‡РµРЅРЅС‹С… Р·РЅР°С‡РєРѕРІ"));
+            break;
+
+        case "licenses":
+            content = panel("Р”РћРљРЈРњР•РќРўР« Р Р›РР¦Р•РќР—РР", list(data.licenses,"РРЅС„РѕСЂРјР°С†РёСЏ Рѕ Р»РёС†РµРЅР·РёСЏС… РїРѕРєР° РЅРµРґРѕСЃС‚СѓРїРЅР°"));
+            break;
+
+        case "factions":
+            content = panel("РћР Р“РђРќРР—РђР¦РРЇ", rows([
+                {label:"Р¤СЂР°РєС†РёСЏ",value:data.faction},
+                {label:"Р Р°РЅРі",value:data.rank},
+                {label:"ID С„СЂР°РєС†РёРё",value:data.factionId}
+            ]));
+            break;
+
+        case "notifications":
+            content = `
+                <div class="rf-columns">
+                    ${panel("РЈР’Р•Р”РћРњР›Р•РќРРЇ", `
+                        ${toggle("РРіСЂРѕРІС‹Рµ СЃРѕР±С‹С‚РёСЏ","РЎРёСЃС‚РµРјРЅС‹Рµ СЃРѕРѕР±С‰РµРЅРёСЏ","notifyEvents",true)}
+                        ${toggle("Р”РµРЅРµР¶РЅС‹Рµ РѕРїРµСЂР°С†РёРё","РџРѕРїРѕР»РЅРµРЅРёСЏ Рё СЃРїРёСЃР°РЅРёСЏ","notifyMoney",true)}
+                        ${toggle("РРјСѓС‰РµСЃС‚РІРѕ","РўСЂР°РЅСЃРїРѕСЂС‚ Рё РЅРµРґРІРёР¶РёРјРѕСЃС‚СЊ","notifyProperty",true)}
+                        ${toggle("РќР°РіСЂР°РґС‹","РџРѕР»СѓС‡РµРЅРёРµ РЅР°РіСЂР°Рґ","notifyRewards",true)}
+                        ${toggle("РџСЂРѕРіСЂРµСЃСЃ","Р—Р°РґР°РЅРёСЏ Рё РґРѕСЃС‚РёР¶РµРЅРёСЏ","notifyProgress",true)}`)}
+                    ${panel("РћР‘Р РђР©Р•РќРРЇ Р РЎРРЎРўР•РњРђ", `
+                        ${toggle("РћС‚РІРµС‚С‹ РїРѕРґРґРµСЂР¶РєРё","РР·РјРµРЅРµРЅРёСЏ РѕР±СЂР°С‰РµРЅРёР№","notifySupport",true)}
+                        ${toggle("РћР±СЉСЏРІР»РµРЅРёСЏ СЃРµСЂРІРµСЂР°","Р’Р°Р¶РЅС‹Рµ СЃРѕРѕР±С‰РµРЅРёСЏ","notifyServer",true)}
+                        ${toggle("Р—РІСѓРєРѕРІС‹Рµ СѓРІРµРґРѕРјР»РµРЅРёСЏ","Р—РІСѓРєРё РёРЅС‚РµСЂС„РµР№СЃР°","notifySound",true)}`)}
+                </div>`;
+            break;
+
+        case "settings":
+        case "appearance":
+            content = `
+                <div class="rf-columns">
+                    ${panel("РћРўРћР‘Р РђР–Р•РќРР•", `
+                        ${toggle("РњРёРЅРё-РєР°СЂС‚Р°","РћС‚РѕР±СЂР°Р¶РµРЅРёРµ РјРёРЅРё-РєР°СЂС‚С‹","showRadar",true)}
+                        ${toggle("РРіСЂРѕРІРѕР№ HUD","РћС‚РѕР±СЂР°Р¶РµРЅРёРµ РёРЅС‚РµСЂС„РµР№СЃР°","showHud",true)}
+                        ${toggle("РџРѕРґСЃРєР°Р·РєРё","РљРѕРЅС‚РµРєСЃС‚РЅС‹Рµ РїРѕРґСЃРєР°Р·РєРё","showHints",true)}
+                        ${toggle("РРЅРґРёРєР°С‚РѕСЂС‹","РРіСЂРѕРІС‹Рµ РёРЅРґРёРєР°С‚РѕСЂС‹","showIndicators",true)}`)}
+                    ${panel("РџР•Р РЎРћРќРђР›РР—РђР¦РРЇ", `
+                        ${toggle("РђРЅРёРјР°С†РёРё РёРЅС‚РµСЂС„РµР№СЃР°","РџР»Р°РІРЅС‹Рµ РїРµСЂРµС…РѕРґС‹","uiAnimations",true)}
+                        ${toggle("РљРѕРјРїР°РєС‚РЅС‹Р№ СЂРµР¶РёРј","РџР»РѕС‚РЅРѕСЃС‚СЊ СЌР»РµРјРµРЅС‚РѕРІ","compactMode",false)}
+                        ${toggle("Р­С„С„РµРєС‚С‹","Р’РёР·СѓР°Р»СЊРЅС‹Рµ СЌС„С„РµРєС‚С‹","uiEffects",true)}`)}
+                </div>`;
+            break;
+
+        case "game":
+            content = `
+                <div class="rf-columns">
+                    ${panel("РР“Р РћР’РћР™ РџР РћР¦Р•РЎРЎ", `
+                        ${toggle("РђРІС‚РѕРјР°С‚РёС‡РµСЃРєРёР№ Р·Р°РїСѓСЃРє РґРІРёРіР°С‚РµР»СЏ","РџСЂРё РїРѕСЃР°РґРєРµ РІ С‚СЂР°РЅСЃРїРѕСЂС‚","autoEngine",false)}
+                        ${toggle("РђРІС‚РѕРјР°С‚РёС‡РµСЃРєРѕРµ Р·Р°РєСЂС‹С‚РёРµ РґРІРµСЂРµР№","Р”Р»СЏ Р»РёС‡РЅРѕРіРѕ С‚СЂР°РЅСЃРїРѕСЂС‚Р°","autoDoors",false)}
+                        ${toggle("РРіСЂРѕРІС‹Рµ РїРѕРґСЃРєР°Р·РєРё","РџРѕРєР°Р·С‹РІР°С‚СЊ РїРѕРґСЃРєР°Р·РєРё","gameHints",true)}`)}
+                    ${panel("Р—Р’РЈРљ", `
+                        ${toggle("РРіСЂРѕРІРѕР№ Р·РІСѓРє","РћСЃРЅРѕРІРЅР°СЏ РіСЂРѕРјРєРѕСЃС‚СЊ","gameSound",true)}
+                        ${toggle("Р“РѕР»РѕСЃРѕРІРѕР№ С‡Р°С‚","Р’С…РѕРґСЏС‰РёР№ РіРѕР»РѕСЃ","voiceEnabled",true)}
+                        ${toggle("Р—РІСѓРєРё РёРЅС‚РµСЂС„РµР№СЃР°","РљР»РёРєРё Рё СѓРІРµРґРѕРјР»РµРЅРёСЏ","interfaceSound",true)}`)}
+                </div>`;
+            break;
+
+        case "speedometer":
+            content = `
+                <div class="rf-speed-grid">
+                    ${Array.from({length:6},(_,i)=>`
+                        <button class="rf-speed-option ${Number(data.speedometerStyle||1)===i+1?"selected":""}" data-speed="${i+1}">
+                            <div class="rf-speed-preview"><span>${i+1}</span><small>KM/H</small></div>
+                            <b>Р’Р°СЂРёР°РЅС‚ ${i+1}</b>
+                            <small>${Number(data.speedometerStyle||1)===i+1?"Р’С‹Р±СЂР°РЅ":"РќР°Р¶РјРёС‚Рµ РґР»СЏ РІС‹Р±РѕСЂР°"}</small>
+                        </button>`).join("")}
+                </div>`;
+            break;
+
+        case "controls":
+            content = panel("РќРђР—РќРђР§Р•РќРР• РљР›РђР’РРЁ", `
+                ${Object.entries(keybinds || {}).map(([key,value]) => `
+                    <div class="rf-data-row">
+                        <span>${escHtml(key)}</span>
+                        <b>${escHtml(value)}</b>
+                    </div>`).join("") || empty("РќР°Р·РЅР°С‡РµРЅРёСЏ РєР»Р°РІРёС€ Р±СѓРґСѓС‚ РґРѕСЃС‚СѓРїРЅС‹ С‡РµСЂРµР· С‚РµРєСѓС‰СѓСЋ СЃРёСЃС‚РµРјСѓ СѓРїСЂР°РІР»РµРЅРёСЏ")}
+            `);
+            break;
+
+        case "chat":
+            content = panel("РќРђРЎРўР РћР™РљР Р§РђРўРђ", `
+                ${toggle("РџРѕРєР°Р·С‹РІР°С‚СЊ С‡Р°С‚","РћС‚РѕР±СЂР°Р¶РµРЅРёРµ СЃРѕРѕР±С‰РµРЅРёР№","chatVisible",true)}
+                ${toggle("Р’СЂРµРјРµРЅРЅС‹Рµ РјРµС‚РєРё","Р’СЂРµРјСЏ РѕС‚РїСЂР°РІРєРё СЃРѕРѕР±С‰РµРЅРёР№","chatTime",true)}
+                ${toggle("РСЃС‚РѕСЂРёСЏ С‡Р°С‚Р°","РЎРѕС…СЂР°РЅСЏС‚СЊ РёСЃС‚РѕСЂРёСЋ","chatHistory",true)}
+            `);
+            break;
+
+        case "playerlabels":
+            content = panel("РћРўРћР‘Р РђР–Р•РќРР• РР“Р РћРљРћР’", `
+                ${toggle("РРјРµРЅР° РёРіСЂРѕРєРѕРІ","РћС‚РѕР±СЂР°Р¶Р°С‚СЊ РЅР°Рґ РїРµСЂСЃРѕРЅР°Р¶Р°РјРё","playerNames",true)}
+                ${toggle("ID РёРіСЂРѕРєРѕРІ","РћС‚РѕР±СЂР°Р¶Р°С‚СЊ РёРіСЂРѕРІС‹Рµ ID","playerIds",true)}
+                ${toggle("Р”РёСЃС‚Р°РЅС†РёСЏ","РџРѕРєР°Р·С‹РІР°С‚СЊ СЂР°СЃСЃС‚РѕСЏРЅРёРµ","playerDistance",false)}
+                ${toggle("РћСЂРіР°РЅРёР·Р°С†РёРё","РџРѕРєР°Р·С‹РІР°С‚СЊ С„СЂР°РєС†РёРё","playerFactions",false)}
+            `);
+            break;
+
+        case "vehiclenames":
+            content = panel("РќРђР—Р’РђРќРРЇ РўР РђРќРЎРџРћР РўРђ", `
+                ${toggle("РќР°Р·РІР°РЅРёРµ РјРѕРґРµР»Рё","РџРѕРєР°Р·С‹РІР°С‚СЊ РЅР°Р·РІР°РЅРёРµ РјР°С€РёРЅС‹","vehicleModel",true)}
+                ${toggle("РќРѕРјРµСЂ С‚СЂР°РЅСЃРїРѕСЂС‚Р°","РџРѕРєР°Р·С‹РІР°С‚СЊ РЅРѕРјРµСЂ","vehiclePlate",true)}
+                ${toggle("Р”РёСЃС‚Р°РЅС†РёСЏ","РџРѕРєР°Р·С‹РІР°С‚СЊ СЂР°СЃСЃС‚РѕСЏРЅРёРµ","vehicleDistance",false)}
+            `);
+            break;
+
+        case "punishments":
+            content = panel("РРЎРўРћР РРЇ РќРђРљРђР—РђРќРР™", list(data.punishments,"РСЃС‚РѕСЂРёСЏ РЅР°РєР°Р·Р°РЅРёР№ РЅРµ Р·Р°РіСЂСѓР¶РµРЅР°"));
+            break;
+
+        case "ratings":
+            content = `
+                <div class="rf-filter-row">
+                    ${["РћР±С‰РёР№","РРіСЂРѕРІРѕР№","Р Р°Р±РѕС‚С‹"].map((x,i)=>`<button class="rf-filter ${i===0?"active":""}" data-filter="${x}">${x}</button>`).join("")}
+                </div>
+                ${panel("Р Р•Р™РўРРќР“ РР“Р РћРљРћР’",list(data.ratings,"Р”Р°РЅРЅС‹Рµ СЂРµР№С‚РёРЅРіР° РїРѕРєР° РЅРµРґРѕСЃС‚СѓРїРЅС‹"))}`;
+            break;
+
+        case "cases":
+            content = panel("РљР•Р™РЎР«", list(data.cases,"Р”РѕСЃС‚СѓРїРЅС‹Рµ РєРµР№СЃС‹ РїРѕРєР° РЅРµ Р·Р°РіСЂСѓР¶РµРЅС‹"));
+            break;
+
+        case "topup":
+            content = panel("РџРћРџРћР›РќР•РќРР• РЎР§РЃРўРђ", `
+                <p>Р’С‹Р±РµСЂРёС‚Рµ РґРѕСЃС‚СѓРїРЅС‹Р№ РІР°СЂРёР°РЅС‚ РїРѕРїРѕР»РЅРµРЅРёСЏ.</p>
+                <div class="rf-grid">
+                    ${[100,250,500,1000].map(v=>`<button class="rf-package" data-package="${v}"><b>${v} DP</b><small>Р’С‹Р±СЂР°С‚СЊ РїР°РєРµС‚</small></button>`).join("")}
+                </div>`);
+            break;
+
+        case "promocodes":
+            content = panel("РђРљРўРР’РђР¦РРЇ РџР РћРњРћРљРћР”Рђ", `
+                <input class="rf-input" id="promoInput" placeholder="Р’РІРµРґРёС‚Рµ РїСЂРѕРјРѕРєРѕРґ">
+                ${action("РђРєС‚РёРІРёСЂРѕРІР°С‚СЊ","promo-activate","primary")}
+                <div id="promoResult"></div>`);
+            break;
+
+        case "starter":
+            content = panel("РЎРўРђР РўРћР’Р«Р• РќРђР‘РћР Р«", list(data.starterPacks,"РќР°Р±РѕСЂС‹ РїРѕРєР° РЅРµ Р·Р°РіСЂСѓР¶РµРЅС‹"));
+            break;
+
+        case "dpitems":
+            content = panel("РўРћР’РђР Р« Р—Рђ DP", list(data.dpItems,"РўРѕРІР°СЂС‹ РїРѕРєР° РЅРµ Р·Р°РіСЂСѓР¶РµРЅС‹"));
+            break;
+
+        case "warehouse":
+            content = panel("РЎРљР›РђР” РџР РР—РћР’", list(data.warehouse,"РќР° СЃРєР»Р°РґРµ РїРѕРєР° РЅРµС‚ РїСЂРёР·РѕРІ"));
+            break;
+
+        case "rewards":
+            content = panel("РќРђР“Р РђР”Р«", list(data.rewards,"Р”РѕСЃС‚СѓРїРЅС‹Рµ РЅР°РіСЂР°РґС‹ РїРѕРєР° РЅРµ Р·Р°РіСЂСѓР¶РµРЅС‹"));
+            break;
+
+        case "updates":
+            content = panel("РћР‘РќРћР’Р›Р•РќРРЇ РЎР•Р Р’Р•Р Рђ", list(data.updates,"РЎРїРёСЃРѕРє РѕР±РЅРѕРІР»РµРЅРёР№ РїРѕРєР° РЅРµ Р·Р°РіСЂСѓР¶РµРЅ"));
+            break;
+
+        case "support":
+            content = panel("РќРћР’РћР• РћР‘Р РђР©Р•РќРР•", `
+                <input class="rf-input" id="supportSubject" placeholder="РўРµРјР° РѕР±СЂР°С‰РµРЅРёСЏ">
+                <textarea class="rf-textarea" id="supportMessage" placeholder="РћРїРёС€РёС‚Рµ РїСЂРѕР±Р»РµРјСѓ"></textarea>
+                ${action("РћС‚РїСЂР°РІРёС‚СЊ РѕР±СЂР°С‰РµРЅРёРµ","support-send","primary")}
+                <div id="supportResult"></div>`);
+            break;
+
+        case "help":
+            content = `
+                <div class="rf-filter-row">
+                    ${["Р Р°Р±РѕС‚С‹","Р¤СЂР°РєС†РёРё","Р›РёС†РµРЅР·РёРё","Р’РѕРїСЂРѕСЃС‹"].map((x,i)=>`<button class="rf-filter ${i===0?"active":""}" data-filter="${x}">${x}</button>`).join("")}
+                </div>
+                ${panel("РЎРџР РђР’РћР§РќРРљ",list(data.help,"РЎРїСЂР°РІРѕС‡РЅР°СЏ РёРЅС„РѕСЂРјР°С†РёСЏ РїРѕРєР° РЅРµ Р·Р°РіСЂСѓР¶РµРЅР°"))}`;
+            break;
+
+        case "faq":
+            content = panel("Р§РђРЎРўР«Р• Р’РћРџР РћРЎР«", list(data.faq,"Р§Р°СЃС‚Рѕ Р·Р°РґР°РІР°РµРјС‹Рµ РІРѕРїСЂРѕСЃС‹ РїРѕРєР° РЅРµ Р·Р°РіСЂСѓР¶РµРЅС‹"));
+            break;
+
+        case "account":
+            content = panel("РђРљРљРђРЈРќРў", rows([
+                {label:"РРјСЏ РїРµСЂСЃРѕРЅР°Р¶Р°",value:data.name},
+                {label:"РРіСЂРѕРІРѕР№ ID",value:data.id},
+                {label:"РЎС‚Р°С‚РёС‡РµСЃРєРёР№ ID",value:data.staticId},
+                {label:"РЈСЂРѕРІРµРЅСЊ РґРѕСЃС‚СѓРїР°",value:data.adminLevel}
+            ]));
+            break;
+
+        default:
+            content = panel(escHtml(pageInfo[2] || pageInfo[0]), empty("Р Р°Р·РґРµР» РіРѕС‚РѕРІРёС‚СЃСЏ Рє РїРѕРґРєР»СЋС‡РµРЅРёСЋ РґР°РЅРЅС‹С…"));
+            break;
+    }
+
+    const nav = sections.map(s => {
+        const expanded = expandedGroup === s.id;
+        const active = s.items.some(i => i[0] === currentPage);
+        return `
+            <div class="rf-nav-section ${expanded?"expanded":""}">
+                <button class="rf-nav-parent ${active?"active":""}" data-group="${s.id}">
+                    <span class="rf-nav-icon">${s.icon}</span>
+                    <span>${s.title}</span>
+                    ${s.items.length>1?`<span class="rf-chevron">${expanded?"вЊ„":"вЂє"}</span>`:""}
+                </button>
+                ${expanded && s.items.length>1?`
+                    <div class="rf-nav-children">
+                        ${s.items.map(i=>`
+                            <button class="rf-nav-child ${currentPage===i[0]?"active":""}" data-page="${i[0]}">${i[1]}</button>
+                        `).join("")}
+                    </div>`:""}
+            </div>`;
+    }).join("");
+
+    app.innerHTML = `
+        <div class="menu-shell">
+            <aside class="sidebar">
+                <div class="profile">
+                    <div class="avatar" id="avatarLetter">P</div>
+                    <div class="profile-info">
+                        <div class="profile-name" id="sideName">PLITKOKLAD PLAYER</div>
+                        <div class="profile-meta">PLITKOKLAD ROLEPLAY<br>PLAYER ID: <span id="sideId">вЂ”</span></div>
+                    </div>
+                </div>
+                <nav class="nav-scroll">${nav}</nav>
+                <div class="nav-footer">
+                    <div class="footer-money-row"><span>в–Ј Р‘Р°РЅРє</span><strong id="sideBank">$ 0</strong></div>
+                    <div class="footer-money-row"><span>пј„ РќР°Р»РёС‡РЅС‹Рµ</span><strong id="sideCash">$ 0</strong></div>
+                    <div class="footer-money-row"><span>в—† Р”РѕРЅР°С‚</span><strong><span id="sideDp">0</span> DP</strong></div>
+                </div>
+            </aside>
+            <main class="main">
+                <header class="topbar">
+                    <div>
+                        <div class="top-title">${escHtml(pageInfo[0])}</div>
+                        <div class="top-subtitle">${escHtml(section?.title || "PLITKOKLAD RP")}</div>
+                    </div>
+                    <button class="close-btn" id="closeMenu">вњ•</button>
+                </header>
+                <section class="page-body">
+                    <div class="page-head">
+                        <div>
+                            <div class="page-title">${escHtml(pageInfo[0])}</div>
+                            <div class="page-desc">${escHtml(pageInfo[1])}</div>
+                        </div>
+                        <div class="page-tag">PLITKOKLAD RP</div>
+                    </div>
+                    <div class="rf-content">${content}</div>
+                </section>
+            </main>
+        </div>`;
+
+    app.querySelectorAll("[data-group]").forEach(button => {
+        button.addEventListener("click", () => {
+            const id = button.dataset.group;
+            const selected = sections.find(s=>s.id===id);
+            if (!selected) return;
+            if (selected.items.length===1) {
+                currentPage = selected.items[0][0];
+                expandedGroup = id;
+            } else if (expandedGroup===id) {
+                expandedGroup = "";
+            } else {
+                expandedGroup = id;
+                if (!selected.items.some(i=>i[0]===currentPage)) currentPage=selected.items[0][0];
+            }
+            render();
+        });
+    });
+
+    app.querySelectorAll("[data-page]").forEach(button => {
+        button.addEventListener("click", () => {
+            currentPage = button.dataset.page;
+            render();
+        });
+    });
+
+    app.querySelectorAll("[data-toggle]").forEach(button => {
+        button.addEventListener("click", event => {
+            event.preventDefault();
+            event.stopPropagation();
+
+            const key = button.dataset.toggle;
+            data.uiSettings = data.uiSettings || {};
+            const nextValue = data.uiSettings[key] !== true;
+            data.uiSettings[key] = nextValue;
+
+            button.classList.toggle("on", nextValue);
+            button.setAttribute("aria-pressed", String(nextValue));
+        });
+    });
+
+    app.querySelectorAll("[data-speed]").forEach(button => {
+        button.addEventListener("click", () => {
+            data.speedometerStyle = Number(button.dataset.speed);
+            render();
+        });
+    });
+
+    app.querySelectorAll("[data-filter]").forEach(button => {
+        button.addEventListener("click", () => {
+            button.parentElement.querySelectorAll("[data-filter]").forEach(x=>x.classList.remove("active"));
+            button.classList.add("active");
+        });
+    });
+
+    app.querySelectorAll("[data-package]").forEach(button => {
+        button.addEventListener("click", () => {
+            if (window.showNotify) window.showNotify("info","Р’С‹Р±СЂР°РЅ РїР°РєРµС‚ "+button.dataset.package+" DP");
+        });
+    });
+
+    app.querySelectorAll("[data-action]").forEach(button => {
+        button.addEventListener("click", () => {
+            const key = button.dataset.action;
+            if (key==="promo-activate") {
+                const value = document.getElementById("promoInput")?.value?.trim();
+                const result = document.getElementById("promoResult");
+                if (result) result.textContent = value ? "РџСЂРѕРІРµСЂРєР° РїСЂРѕРјРѕРєРѕРґР° С‚СЂРµР±СѓРµС‚ СЃРµСЂРІРµСЂРЅРѕРіРѕ РѕР±СЂР°Р±РѕС‚С‡РёРєР°." : "Р’РІРµРґРёС‚Рµ РїСЂРѕРјРѕРєРѕРґ.";
+            }
+            if (key==="support-send") {
+                const subject = document.getElementById("supportSubject")?.value?.trim();
+                const message = document.getElementById("supportMessage")?.value?.trim();
+                const result = document.getElementById("supportResult");
+                if (result) result.textContent = subject && message
+                    ? "Р¤РѕСЂРјР° Р·Р°РїРѕР»РЅРµРЅР°. Р”Р»СЏ РѕС‚РїСЂР°РІРєРё РЅРµРѕР±С…РѕРґРёРјРѕ РїРѕРґРєР»СЋС‡РёС‚СЊ СЃРµСЂРІРµСЂРЅС‹Р№ РѕР±СЂР°Р±РѕС‚С‡РёРє."
+                    : "Р—Р°РїРѕР»РЅРёС‚Рµ С‚РµРјСѓ Рё РѕРїРёСЃР°РЅРёРµ РѕР±СЂР°С‰РµРЅРёСЏ.";
+            }
+            if (key==="quest-map" || key==="quest-track") {
+                if (window.showNotify) window.showNotify("info","Р”Р»СЏ СЌС‚РѕР№ С„СѓРЅРєС†РёРё С‚СЂРµР±СѓРµС‚СЃСЏ РїРѕРґРєР»СЋС‡РµРЅРёРµ Рє СЃРµСЂРІРµСЂСѓ.");
+            }
+        });
+    });
+
+    const close = document.getElementById("closeMenu");
+    if (close) close.addEventListener("click", () => {
+        if (window.mp && mp.trigger) mp.trigger("cef:closeMenu");
+    });
+
+    applyMenuData();
+}
+    function applyMenuData() {
+        const d = menuData || {};
+        const name = d.name || "PLITKOKLAD PLAYER";
+        const cash = Number(d.money || 0).toLocaleString("ru-RU");
+        const bank = Number(d.bank || 0).toLocaleString("ru-RU");
+        const id = d.staticId ?? d.id ?? "вЂ”";
+
+        const set = (id, value) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = value;
+        };
+
+        set("sideName", name);
+        set("avatarLetter", name.charAt(0).toUpperCase() || "P");
+        set("sideId", id);
+        set("sideDp", money(d.dp));
+        set("topMoney", "$ " + cash);
+        set("topBank", "$ " + bank);
+        set("statId", id);
+        set("statAdmin", d.adminLevel || 0);
+        set("statCash", "$ " + cash);
+        set("statBank", "$ " + bank);
+    }
+
+    window.setMenuData = data => {
+        try {
+            menuData = typeof data === "string" ? JSON.parse(data) : (data || {});
+            applyMenuData();
+        } catch (e) {
+            console.error("setMenuData:", e);
+        }
+    };
+
+    // РЎРѕРІРјРµСЃС‚РёРјРѕСЃС‚СЊ СЃ СЃСѓС‰РµСЃС‚РІСѓСЋС‰РёРјРё РІС‹Р·РѕРІР°РјРё РєР»РёРµРЅС‚Р°.
+    window.setKeybinds = data => { keybinds = data || {}; };
+    window.finishKeybindCapture = () => {};
+
+    window.showNotify = (type, message) => console.log("[M MENU]", type, message);
+
+    window.addEventListener("keydown", e => {
+        if (e.key === "Escape" && window.mp && mp.trigger) {
+            mp.trigger("cef:closeMenu");
+        }
+    });
+
+    render();
+})();
+
+
