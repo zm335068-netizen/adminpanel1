@@ -1,0 +1,566 @@
+
+========== addEventListener ==========
+                </section>
+            </main>
+        </div>`;
+
+    app.querySelectorAll("[data-group]").forEach(button => {
+        button.addEventListener("click", () => {
+            const id = button.dataset.group;
+            const selected = sections.find(s=>s.id===id);
+            if (!selected) return;
+            if (selected.items.length===1) {
+                currentPage = selected.items[0][0];
+                expandedGroup = id;
+            } else if (expandedGroup===id) {
+                expandedGroup = "";
+            render();
+        });
+    });
+
+    app.querySelectorAll("[data-page]").forEach(button => {
+        button.addEventListener("click", () => {
+            currentPage = button.dataset.page;
+            render();
+        });
+    });
+    app.querySelectorAll("[data-quest-select]").forEach(button => {
+        button.addEventListener("click", () => {
+            selectedQuestIndex = Number(button.dataset.questSelect) || 0;
+            render();
+            currentPage = button.dataset.page;
+            render();
+        });
+    });
+    app.querySelectorAll("[data-quest-select]").forEach(button => {
+        button.addEventListener("click", () => {
+            selectedQuestIndex = Number(button.dataset.questSelect) || 0;
+            render();
+        });
+    });
+
+    app.querySelectorAll("[data-toggle]").forEach(button => {
+        button.addEventListener("click", event => {
+            event.preventDefault();
+            render();
+        });
+    });
+
+    app.querySelectorAll("[data-toggle]").forEach(button => {
+        button.addEventListener("click", event => {
+            event.preventDefault();
+            event.stopPropagation();
+
+            const key = button.dataset.toggle;
+            data.uiSettings = data.uiSettings || {};
+            const nextValue = data.uiSettings[key] !== true;
+            data.uiSettings[key] = nextValue;
+
+            button.setAttribute("aria-pressed", String(nextValue));
+        });
+    });
+
+    app.querySelectorAll("[data-speed]").forEach(button => {
+        button.addEventListener("click", () => {
+            data.speedometerStyle = Number(button.dataset.speed);
+            render();
+        });
+    });
+
+    app.querySelectorAll("[data-filter]").forEach(button => {
+        button.addEventListener("click", () => {
+            button.parentElement.querySelectorAll("[data-filter]").forEach(x=>x.classList.remove("active"));
+            render();
+        });
+    });
+
+    app.querySelectorAll("[data-filter]").forEach(button => {
+        button.addEventListener("click", () => {
+            button.parentElement.querySelectorAll("[data-filter]").forEach(x=>x.classList.remove("active"));
+            button.classList.add("active");
+        });
+    });
+
+    app.querySelectorAll("[data-package]").forEach(button => {
+        button.addEventListener("click", () => {
+            if (window.showNotify) window.showNotify("info","Выбран пакет "+button.dataset.package+" DP");
+            button.classList.add("active");
+        });
+    });
+
+    app.querySelectorAll("[data-package]").forEach(button => {
+        button.addEventListener("click", () => {
+            if (window.showNotify) window.showNotify("info","Выбран пакет "+button.dataset.package+" DP");
+        });
+    });
+
+    app.querySelectorAll("[data-action]").forEach(button => {
+        button.addEventListener("click", () => {
+            const key = button.dataset.action;
+            if (key==="promo-activate") {
+            if (window.showNotify) window.showNotify("info","Выбран пакет "+button.dataset.package+" DP");
+        });
+    });
+
+    app.querySelectorAll("[data-action]").forEach(button => {
+        button.addEventListener("click", () => {
+            const key = button.dataset.action;
+            if (key==="promo-activate") {
+                const value = document.getElementById("promoInput")?.value?.trim();
+                const result = document.getElementById("promoResult");
+                if (result) result.textContent = value ? "Проверка промокода требует серверного обработчика." : "Введите промокод.";
+            }
+            if (key==="support-send") {
+                const subject = document.getElementById("supportSubject")?.value?.trim();
+            }
+        });
+    });
+
+    const close = document.getElementById("closeMenu");
+    if (close) close.addEventListener("click", () => {
+        if (window.mp && mp.trigger) mp.trigger("cef:closeMenu");
+    });
+
+    applyMenuData();
+}
+    function applyMenuData() {
+        const d = menuData || {};
+        const name = d.name || "PLITKOKLAD PLAYER";
+    window.setKeybinds = data => { keybinds = data || {}; };
+    window.finishKeybindCapture = () => {};
+
+    window.showNotify = (type, message) => console.log("[M MENU]", type, message);
+
+    window.addEventListener("keydown", e => {
+        if (e.key === "Escape" && window.mp && mp.trigger) {
+            mp.trigger("cef:closeMenu");
+        }
+    });
+
+    render();
+})();
+
+
+========== data-toggle ==========
+    const toggle = (title, description, key, value = false) => `
+        <div class="rf-setting-row">
+            <div class="rf-setting-info">
+                <b>${title}</b><small>${description}</small>
+            </div>
+            <button class="rf-switch ${value ? "on" : ""}" data-toggle="${key}">
+                <span></span>
+            </button>
+        </div>`;
+
+    const rows = (items) => items.map(item => `
+        <div class="rf-data-row">
+            <span>${escHtml(item.label)}</span>
+            <b>${escHtml(item.value ?? "—")}</b>
+            selectedQuestIndex = Number(button.dataset.questSelect) || 0;
+            render();
+        });
+    });
+
+    app.querySelectorAll("[data-toggle]").forEach(button => {
+        button.addEventListener("click", event => {
+            event.preventDefault();
+            event.stopPropagation();
+
+            const key = button.dataset.toggle;
+            data.uiSettings = data.uiSettings || {};
+            const nextValue = data.uiSettings[key] !== true;
+            data.uiSettings[key] = nextValue;
+
+========== data-action ==========
+            <span>${escHtml(item.label)}</span>
+            <b>${escHtml(item.value ?? "—")}</b>
+        </div>`).join("");
+
+    const action = (label, key, cls = "") =>
+        `<button class="rf-button ${cls}" data-action="${key}">${label}</button>`;
+
+    const list = (items, emptyText) => {
+        if (!Array.isArray(items) || !items.length) return empty(emptyText);
+        return items.map((item, index) => `
+            <button class="rf-list-item" data-index="${index}" data-list-select>
+                <span class="rf-list-number">${String(index + 1).padStart(2,"0")}</span>
+                <span class="rf-list-info">
+                    <b>${escHtml(item.title || item.name || "Элемент")}</b>
+                        <div class="pk-promo-left">
+                            <section class="pk-promo-card">
+                                <div class="pk-promo-card-title"><span>▣</span><b>Ваш промокод</b></div>
+                                <div class="pk-promo-code">
+                                    <strong>${escHtml(data.promoCode || "Не создан")}</strong>
+                                    ${data.promoCode ? `<button type="button" data-action="promo-copy">Скопировать</button>` : ""}
+                                </div>
+                                <div class="pk-promo-info"><small>Пришли по коду</small><b>${escHtml(data.promoInvited ?? "—")} игрока</b></div>
+                                <div class="pk-promo-info"><small>Друг получает</small><b>${escHtml(data.promoFriendReward || "—")}</b></div>
+                                <div class="pk-promo-info"><small>Вы получаете</small><b>${escHtml(data.promoOwnerReward || "—")}</b></div>
+                                <small class="pk-promo-footnote">Данные промокода загружаются с сервера</small>
+                            </section>
+                            <section class="pk-promo-card pk-promo-top">
+                                <div class="pk-promo-card-title"><b>Топ</b><small>${top.length ? `1–${top.length} из ${top.length}` : "—"}</small></div>
+                        <div class="pk-security-icon">♧</div>
+                        <div class="pk-security-main">
+                            <small>ЗАЩИТА АККАУНТА · ${data.twoFactorEnabled ? "ВКЛЮЧЕНА" : "ВЫКЛЮЧЕНА"}</small>
+                            <h2>${data.twoFactorEnabled ? "Ваш аккаунт защищён" : "Сейчас хватает одного пароля"}</h2>
+                            <p>Включите вход по коду с устройства или приложения для дополнительной защиты аккаунта.</p>
+                            <button type="button" class="rf-button primary" data-action="account-2fa">${data.twoFactorEnabled ? "Настроить вход по коду" : "Включить вход по коду"}</button>
+                        </div>
+                        <div class="pk-security-stats">
+                            <div><span>♙</span><b>${escHtml(data.backupCodesCount ?? "—")}</b><small>резервных<br>кодов</small></div>
+                            <div><span>▣</span><b>${devices.length}</b><small>доверенные<br>устройства</small></div>
+                            <div class="warning"><span>⚠</span><b>${escHtml(data.failedLogins30d ?? "—")}</b><small>неудачных входов<br>за 30 дней</small></div>
+                        </div>
+                    </section>
+                    <div class="pk-account-columns">
+                            </section>
+                            <section class="pk-forum-panel">
+                                <div class="pk-forum-icon">▣</div>
+                                <div><small>ФОРУМ</small><b>${escHtml(data.forumName || data.name || "Не привязан")}</b><small>${data.forumUrl ? escHtml(data.forumUrl) : "Аккаунт форума не привязан"}</small></div>
+                                <span class="pk-forum-status">${data.forumLinked ? "Привязан" : "Не привязан"}</span>
+                                <button type="button" class="rf-button" data-action="forum-link">${data.forumLinked ? "Сменить пароль" : "Привязать форум"}</button>
+                            </section>
+                        </div>
+                        <section class="pk-account-panel pk-login-history">
+                            <div class="pk-account-heading"><b>Входы в аккаунт</b><small>${logins.length ? `1–${logins.length} из ${logins.length}` : "История"}</small></div>
+                            ${logins.length ? logins.map(entry=>`
+                                <div class="pk-login-row">
+                                    <i class="${entry.success === false ? "failed" : ""}"></i>
+                                    <div><b>${escHtml(entry.time || entry.date || "—")}</b><small>${escHtml(entry.device || entry.browser || "Устройство")}</small><small>${escHtml(entry.ip || "IP скрыт")}</small></div>
+        button.addEventListener("click", () => {
+            if (window.showNotify) window.showNotify("info","Выбран пакет "+button.dataset.package+" DP");
+        });
+    });
+
+    app.querySelectorAll("[data-action]").forEach(button => {
+        button.addEventListener("click", () => {
+            const key = button.dataset.action;
+            if (key==="promo-activate") {
+                const value = document.getElementById("promoInput")?.value?.trim();
+                const result = document.getElementById("promoResult");
+                if (result) result.textContent = value ? "Проверка промокода требует серверного обработчика." : "Введите промокод.";
+            }
+            if (key==="support-send") {
+
+========== data-tab ==========
+
+========== data-speed ==========
+                    </div>
+                    <section class="pk-interface-speed">
+                        <div class="pk-speed-caption">СПИДОМЕТР</div>
+                        ${speedPreview(selectedSpeed,true)}
+                        <div class="pk-speed-choices compact">
+                            ${speedNames.map((name,index)=>`<button type="button" class="pk-speed-choice ${selectedSpeed===index+1?"selected":""}" data-speed="${index+1}">${name}</button>`).join("")}
+                        </div>
+                    </section>
+                </div>`;
+            break;
+        }
+        case "appearance":
+            content = `
+                <div class="rf-columns">
+                    <section class="pk-speed-card">
+                        <div class="pk-speed-caption">СПИДОМЕТР</div>
+                        ${speedPreview(selectedSpeed)}
+                        <div class="pk-speed-choices">
+                            ${speedNames.map((name,index) => `
+                                <button type="button" class="pk-speed-choice ${selectedSpeed===index+1?"selected":""}" data-speed="${index+1}">
+                                    ${name}
+                                </button>`).join("")}
+                        </div>
+                    </section>
+                </div>`;
+            break;
+        }
+        case "controls":
+            button.classList.toggle("on", nextValue);
+            button.setAttribute("aria-pressed", String(nextValue));
+        });
+    });
+
+    app.querySelectorAll("[data-speed]").forEach(button => {
+        button.addEventListener("click", () => {
+            data.speedometerStyle = Number(button.dataset.speed);
+            render();
+        });
+    });
+
+    app.querySelectorAll("[data-filter]").forEach(button => {
+        button.addEventListener("click", () => {
+
+========== promo-activate ==========
+            const top = Array.isArray(data.promoTop) ? data.promoTop : [];
+            content = `
+                <div class="pk-promo-page">
+                    <div class="pk-promo-entry">
+                        <input class="rf-input" id="promoInput" placeholder="ПРОМОКОД">
+                        ${action("Активировать","promo-activate","primary")}
+                    </div>
+                    <div class="pk-promo-layout">
+                        <div class="pk-promo-left">
+                            <section class="pk-promo-card">
+                                <div class="pk-promo-card-title"><span>▣</span><b>Ваш промокод</b></div>
+                                <div class="pk-promo-code">
+                                    <strong>${escHtml(data.promoCode || "Не создан")}</strong>
+                                    ${data.promoCode ? `<button type="button" data-action="promo-copy">Скопировать</button>` : ""}
+    });
+
+    app.querySelectorAll("[data-action]").forEach(button => {
+        button.addEventListener("click", () => {
+            const key = button.dataset.action;
+            if (key==="promo-activate") {
+                const value = document.getElementById("promoInput")?.value?.trim();
+                const result = document.getElementById("promoResult");
+                if (result) result.textContent = value ? "Проверка промокода требует серверного обработчика." : "Введите промокод.";
+            }
+            if (key==="support-send") {
+                const subject = document.getElementById("supportSubject")?.value?.trim();
+                const message = document.getElementById("supportMessage")?.value?.trim();
+                const result = document.getElementById("supportResult");
+
+========== expandedGroup ==========
+        return String(value ?? "").replace(/[&<>"']/g, c => ({
+            "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+        }[c]));
+    }
+
+    let expandedGroup = "character";
+
+    function render() {
+    const sections = [
+        {id:"notifications", icon:"◉", title:"Уведомления", items:[
+            ["notifications","Уведомления"]
+        ]},
+        {id:"character", icon:"♙", title:"Персонаж", items:[
+            ["profile","Обзор"],
+            content = panel(escHtml(pageInfo[2] || pageInfo[0]), empty("Раздел готовится к подключению данных"));
+            break;
+    }
+
+    const nav = sections.map(s => {
+        const expanded = expandedGroup === s.id;
+        const active = s.items.some(i => i[0] === currentPage);
+        return `
+            <div class="rf-nav-section ${expanded?"expanded":""}">
+                <button class="rf-nav-parent ${active?"active":""}" data-group="${s.id}">
+                    <span class="rf-nav-icon">${s.icon}</span>
+                    <span>${s.title}</span>
+                    ${s.items.length>1?`<span class="rf-chevron">${expanded?"⌄":"›"}</span>`:""}
+                </button>
+            const id = button.dataset.group;
+            const selected = sections.find(s=>s.id===id);
+            if (!selected) return;
+            if (selected.items.length===1) {
+                currentPage = selected.items[0][0];
+                expandedGroup = id;
+            } else if (expandedGroup===id) {
+                expandedGroup = "";
+            } else {
+                expandedGroup = id;
+                if (!selected.items.some(i=>i[0]===currentPage)) currentPage=selected.items[0][0];
+            }
+            render();
+        });
+            const selected = sections.find(s=>s.id===id);
+            if (!selected) return;
+            if (selected.items.length===1) {
+                currentPage = selected.items[0][0];
+                expandedGroup = id;
+            } else if (expandedGroup===id) {
+                expandedGroup = "";
+            } else {
+                expandedGroup = id;
+                if (!selected.items.some(i=>i[0]===currentPage)) currentPage=selected.items[0][0];
+            }
+            render();
+        });
+    });
+            if (!selected) return;
+            if (selected.items.length===1) {
+                currentPage = selected.items[0][0];
+                expandedGroup = id;
+            } else if (expandedGroup===id) {
+                expandedGroup = "";
+            } else {
+                expandedGroup = id;
+                if (!selected.items.some(i=>i[0]===currentPage)) currentPage=selected.items[0][0];
+            }
+            render();
+        });
+    });
+
+                currentPage = selected.items[0][0];
+                expandedGroup = id;
+            } else if (expandedGroup===id) {
+                expandedGroup = "";
+            } else {
+                expandedGroup = id;
+                if (!selected.items.some(i=>i[0]===currentPage)) currentPage=selected.items[0][0];
+            }
+            render();
+        });
+    });
+
+    app.querySelectorAll("[data-page]").forEach(button => {
+        button.addEventListener("click", () => {
+
+========== currentPage ==========
+            ["≡","Общие вопросы","Ответы на вопросы о сервере","Открыть"],
+            ["⌘","Игровые вопросы","Ответы по игровым системам","Открыть"]
+        ]]
+    };
+
+    let currentPage = "profile";
+let selectedQuestIndex = 0;
+    let menuData = {};
+    let keybinds = {};
+
+    const app = document.getElementById("app");
+
+    function esc(value) {
+        return String(value ?? "").replace(/[&<>"']/g, c => ({
+            ["account","Мой аккаунт"]
+        ]}
+    ];
+
+    const data = menuData || {};
+    const pageInfo = pages[currentPage] || [
+        currentPage === "account" ? "Аккаунт" : "Раздел",
+        "Информация и настройки персонажа",
+        "PLITKOKLAD RP", []
+    ];
+
+    const section = sections.find(s => s.items.some(i => i[0] === currentPage));
+    // Категория остаётся закрытой после повторного нажатия.
+
+        ]}
+    ];
+
+    const data = menuData || {};
+    const pageInfo = pages[currentPage] || [
+        currentPage === "account" ? "Аккаунт" : "Раздел",
+        "Информация и настройки персонажа",
+        "PLITKOKLAD RP", []
+    ];
+
+    const section = sections.find(s => s.items.some(i => i[0] === currentPage));
+    // Категория остаётся закрытой после повторного нажатия.
+
+    const escHtml = value => esc(String(value ?? ""));
+        currentPage === "account" ? "Аккаунт" : "Раздел",
+        "Информация и настройки персонажа",
+        "PLITKOKLAD RP", []
+    ];
+
+    const section = sections.find(s => s.items.some(i => i[0] === currentPage));
+    // Категория остаётся закрытой после повторного нажатия.
+
+    const escHtml = value => esc(String(value ?? ""));
+    const money = value => Number(value || 0).toLocaleString("ru-RU");
+
+    const panel = (title, body, extra = "") => `
+        <section class="rf-panel ${extra}">
+            <div class="rf-panel-title">${title}</div>
+            <div class="pk-speed-bottom"><span>▣</span><i></i><b>65%</b><span>←　♟　◉　♧　→</span></div>
+        </div>`;
+    };
+    let content = "";
+
+    switch (currentPage) {
+        case "profile":
+            content = `
+                <div class="rf-metric-strip">
+                    <div class="rf-metric"><small>ИГРОВОЙ ID</small><b>${escHtml(data.staticId ?? data.id ?? "—")}</b></div>
+                    <div class="rf-metric"><small>НАЛИЧНЫЕ</small><b>${money(data.money)} $</b></div>
+                    <div class="rf-metric"><small>БАНК</small><b>${money(data.bank)} $</b></div>
+                    <div class="rf-metric"><small>ОРГАНИЗАЦИЯ</small><b>${escHtml(data.faction || "Нет")}</b></div>
+                </div>
+            break;
+    }
+
+    const nav = sections.map(s => {
+        const expanded = expandedGroup === s.id;
+        const active = s.items.some(i => i[0] === currentPage);
+        return `
+            <div class="rf-nav-section ${expanded?"expanded":""}">
+                <button class="rf-nav-parent ${active?"active":""}" data-group="${s.id}">
+                    <span class="rf-nav-icon">${s.icon}</span>
+                    <span>${s.title}</span>
+                    ${s.items.length>1?`<span class="rf-chevron">${expanded?"⌄":"›"}</span>`:""}
+                </button>
+                ${expanded && s.items.length>1?`
+                    ${s.items.length>1?`<span class="rf-chevron">${expanded?"⌄":"›"}</span>`:""}
+                </button>
+                ${expanded && s.items.length>1?`
+                    <div class="rf-nav-children">
+                        ${s.items.map(i=>`
+                            <button class="rf-nav-child ${currentPage===i[0]?"active":""}" data-page="${i[0]}">${i[1]}</button>
+                        `).join("")}
+                    </div>`:""}
+            </div>`;
+    }).join("");
+
+    app.innerHTML = `
+        <div class="menu-shell">
+            <aside class="sidebar">
+        button.addEventListener("click", () => {
+            const id = button.dataset.group;
+            const selected = sections.find(s=>s.id===id);
+            if (!selected) return;
+            if (selected.items.length===1) {
+                currentPage = selected.items[0][0];
+                expandedGroup = id;
+            } else if (expandedGroup===id) {
+                expandedGroup = "";
+            } else {
+                expandedGroup = id;
+                if (!selected.items.some(i=>i[0]===currentPage)) currentPage=selected.items[0][0];
+            }
+            render();
+                expandedGroup = id;
+            } else if (expandedGroup===id) {
+                expandedGroup = "";
+            } else {
+                expandedGroup = id;
+                if (!selected.items.some(i=>i[0]===currentPage)) currentPage=selected.items[0][0];
+            }
+            render();
+        });
+    });
+
+    app.querySelectorAll("[data-page]").forEach(button => {
+        button.addEventListener("click", () => {
+            currentPage = button.dataset.page;
+        });
+    });
+
+    app.querySelectorAll("[data-page]").forEach(button => {
+        button.addEventListener("click", () => {
+            currentPage = button.dataset.page;
+            render();
+        });
+    });
+    app.querySelectorAll("[data-quest-select]").forEach(button => {
+        button.addEventListener("click", () => {
+            selectedQuestIndex = Number(button.dataset.questSelect) || 0;
+            render();
+        });
+
+========== function render ==========
+        }[c]));
+    }
+
+    let expandedGroup = "character";
+
+    function render() {
+    const sections = [
+        {id:"notifications", icon:"◉", title:"Уведомления", items:[
+            ["notifications","Уведомления"]
+        ]},
+        {id:"character", icon:"♙", title:"Персонаж", items:[
+            ["profile","Обзор"],
+            ["property","Имущество"],
+            ["workskills","Работы и навыки"],
+
+========== function setMenuData ==========
