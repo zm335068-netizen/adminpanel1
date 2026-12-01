@@ -1,0 +1,4202 @@
+
+========== FILE: packages\rp_core\menu.js ==========
+
+const { FACTIONS, getRankName } = require('./factions');
+const { changeMoney } = require('./economy');
+const { addItem } = require('./inventory');
+
+const PROMOCODES = {
+    START: { money: 5000, item: null, desc: '+$5,000 на счёт' },
+    BONUS: { money: 2500, item: 'medkit', desc: '+$2,500 и Аптечка' }
+};
+
+const SHOP_ITEMS = [
+    { key: 'burger', name: 'Бургер', icon: '🍔', price: 150, desc: 'Восстанавливает +25 HP' },
+    { key: 'water', name: 'Бутылка воды', icon: '💧', price: 80, desc: 'Восстанавливает +10 HP' },
+    { key: 'medkit', name: 'Аптечка', icon: '🩹', price: 500, desc: 'Полностью лечит до 100 HP' },
+    { key: 'armour', name: 'Лёгкий бронежилет', icon: '🦺', price: 1500, desc: 'Восстанавливает 100% брони' },
+    { key: 'repairkit', name: 'Ремкомплект', icon: '🔧', price: 800, desc: 'Чинит транспорт на месте' }
+];
+
+const ANIMATIONS = [
+    { id: 'sit', name: 'Сесть на землю', dict: 'anim@heists@fleeca_bank@ig_7_jetski_owner', anim: 'owner_idle', flag: 1 },
+    { id: 'dance', name: 'Танец', dict: 'anim@amb@nightclub@dancers@solomun_entourage@', anim: 'mi_dance_facedj_17_v1_female^1', flag: 1 },
+    { id: 'salute', name: 'Воинское приветствие', dict: 'anim@mp_player_intincarsalutestd@ds@', anim: 'idle_a', flag: 49 },
+    { id: 'handsup', name: 'Поднять руки', dict: 'missminuteman_1ig_2', anim: 'handsup_enter', flag: 50 },
+    { id: 'crossarms', name: 'Скрестить руки', dict: 'amb@world_human_hang_out_street@female_arms_crossed@base', anim: 'base', flag: 49 },
+    { id: 'pushups', name: 'Отжимания', dict: 'amb@world_human_push_ups@male@base', anim: 'base', flag: 1 },
+    { id: 'clap', name: 'Аплодисменты', dict: 'amb@world_human_cheering@male_a', anim: 'base', flag: 49 },
+    { id: 'facepalm', name: 'Фейспалм', dict: 'anim@mp_player_intupperface_palm', anim: 'idle_a', flag: 49 }
+];
+
+function sendMenuData(player) {
+    if (!player.accountId) return;
+
+    const fac = FACTIONS[player.factionId];
+    const vehicles = [];
+    if (player.jobVeh && mp.vehicles.exists(player.jobVeh)) {
+        vehicles.push({ model: 'Rumpo (Служебный)', plate: player.jobVeh.numberPlate || 'DELIVERY', status: 'На линии' });
+    }
+    if (player.vehicle && player.vehicle !== player.jobVeh) {
+        vehicles.push({ model: 'Текущий транспорт', plate: player.vehicle.numberPlate || 'RENT', status: 'Вы за рулём' });
+    }
+
+    const data = {
+        name: player.name,
+        staticId: player.accountId,
+        id: player.id,
+        money: player.getVariable('money') || 0,
+        bank: player.getVariable('bank') || 0,
+        hp: Math.round(player.health),
+        armour: Math.round(player.armour),
+        faction: fac ? fac.name : 'Безработный',
+        rank: fac ? getRankName(player.factionId, player.factionRank) : 'Гражданин',
+        adminLevel: player.adminLevel || 0,
+        vehicles,
+        properties: [],
+        shop: SHOP_ITEMS,
+        animations: ANIMATIONS.map(a => ({ id: a.id, name: a.name })),
+        skills: [
+            { title: 'Выносливость', rankText: '100%', cur: 100, max: 100 },
+            { title: 'Сила', rankText: '25%', cur: 25, max: 100 },
+            { title: 'Дыхание', rankText: '40%', cur: 40, max: 100 },
+            { title: 'Вождение', rankText: '100%', cur: 100, max: 100 },
+            { title: 'Стрельба', rankText: '62%', cur: 62, max: 100 },
+            { title: 'Курьер доставки', rankText: '1 ранг', cur: 0, max: 100 },
+            { title: 'Дальнобойщик', rankText: '1 ранг', cur: 0, max: 500 },
+            { title: 'Механик', rankText: '1 ранг', cur: 0, max: 100 },
+            { title: 'Инкассатор', rankText: '1 ранг', cur: 0, max: 120 },
+            { title: 'Фермер', rankText: '1 ранг', cur: 0, max: 450 }
+        ]
+    };
+
+    player.call('client:setMenuData', [JSON.stringify(data)]);
+}
+
+mp.events.add('server:getMenuData', (player) => sendMenuData(player));
+
+// Промокоды
+mp.events.add('server:redeemPromo', async (player, rawCode) => {
+    if (!player.accountId || !rawCode) return;
+    const code = rawCode.trim().toUpperCase();
+    const promo = PROMOCODES[code];
+
+    if (!promo) {
+        return player.call('client:menuNotify', ['error', `Промокод "${code}" не найден.`]);
+    }
+
+    if (!player.usedPromos) player.usedPromos = new Set();
+    if (player.usedPromos.has(code)) {
+        return player.call('client:menuNotify', ['error', 'Вы уже активировали этот промокод.']);
+    }
+
+    player.usedPromos.add(code);
+    if (promo.money) await changeMoney(player, promo.money);
+    if (promo.item) await addItem(player, promo.item, 1);
+
+    player.call('client:menuNotify', ['ok', `Промокод ${code} активирован: ${promo.desc}`]);
+    sendMenuData(player);
+});
+
+// Покупка в магазине
+mp.events.add('server:buyShopItem', async (player, itemKey) => {
+    if (!player.accountId) return;
+    const item = SHOP_ITEMS.find(i => i.key === itemKey);
+    if (!item) return;
+
+    const money = player.getVariable('money') || 0;
+    if (money < item.price) {
+        return player.call('client:menuNotify', ['error', `Недостаточно средств (нужно $${item.price}).`]);
+    }
+
+    await changeMoney(player, -item.price);
+    await addItem(player, item.key, 1);
+    player.call('client:menuNotify', ['ok', `Куплено: ${item.name} (-$${item.price}). Предмет в инвентаре.`]);
+    sendMenuData(player);
+});
+
+// Анимации
+mp.events.add('server:playAnim', (player, animId) => {
+    const a = ANIMATIONS.find(x => x.id === animId);
+    if (!a || player.vehicle) return;
+    player.playAnimation(a.dict, a.anim, 1, a.flag);
+    player.call('client:menuNotify', ['ok', `Анимация: ${a.name}`]);
+});
+
+mp.events.add('server:stopAnim', (player) => {
+    player.stopAnimation();
+    player.call('client:menuNotify', ['ok', 'Анимация остановлена.']);
+});
+
+// Обращения (репорт)
+mp.events.add('server:sendReport', (player, text) => {
+    if (!player.accountId || !text || typeof text !== 'string' || text.trim().length < 5) return;
+
+    const cleanText = text.trim().slice(0, 1000);
+    mp.events.call('server:admin:storeReport', player, cleanText);
+
+    let adminsOnline = 0;
+    mp.players.forEach((p) => {
+        if (p.adminLevel && p.adminLevel >= 1) {
+            p.outputChatBox(`!{#f59e0b}[РЕПОРТ] От ${player.name} [${player.id}]: !{#ffffff}${cleanText}`);
+            adminsOnline++;
+        }
+    });
+
+    const msg = adminsOnline > 0
+        ? 'Обращение отправлено администрации!'
+        : 'Обращение записано (администраторов сейчас нет в сети).';
+    player.call('client:menuNotify', ['ok', msg]);
+});
+// Craft menu disabled.
+
+
+
+========== FILE: packages\rp_core\index.js ==========
+
+const db = require('./db');
+require('./auth');
+require('./economy');
+require('./vehicles');
+require('./admin');
+require('./chat');
+require('./factions');
+require('./menu');
+require('./inventory');
+require('./vehiclekeys');
+require('./jobs');
+require('./blips');
+require('./bank');
+require('./clothes');
+require('./weapons');
+require('./spawn');
+require('./death');
+require('./autoshop');
+require('./voice');
+require('./demorgan');
+// Р СћР С•РЎвЂЎР С”Р В° РЎРѓР С—Р В°Р Р†Р Р…Р В° (Р Р†Р С•Р В·Р В»Р Вµ Р В°РЎРЊРЎР‚Р С•Р С—Р С•РЎР‚РЎвЂљР В° Р вЂєР С•РЎРѓ-Р РЋР В°Р Р…РЎвЂљР С•РЎРѓР В°)
+const spawnPos = new mp.Vector3(-1037.7, -2737.8, 20.1);
+
+// Р РЋРЎР‚Р В°Р В±Р В°РЎвЂљРЎвЂ№Р Р†Р В°Р ВµРЎвЂљ Р С—РЎР‚Р С‘ Р В·Р В°РЎвЂ¦Р С•Р Т‘Р Вµ Р С‘Р С–РЎР‚Р С•Р С”Р В° Р Р…Р В° РЎРѓР ВµРЎР‚Р Р†Р ВµРЎР‚
+mp.events.add('playerJoin', (player) => {
+    player.model = mp.joaat('mp_m_freemode_01');
+    player.position = spawnPos;
+    // РњРµРЅСЋ СЃРїР°РІРЅР° РѕС‚РєСЂРѕРµС‚СЃСЏ РїРѕСЃР»Рµ Р°РІС‚РѕСЂРёР·Р°С†РёРё С‡РµСЂРµР· openSpawnMenu
+});
+
+// Р РЋР С—Р В°Р Р†Р Р… Р СР В°РЎв‚¬Р С‘Р Р…РЎвЂ№: /veh sultan
+mp.events.addCommand('veh', (player, fullText, modelName) => {
+    if (Number(player.adminLevel || 0) < 1) { player.outputChatBox('!{#ef4444}[Р”РѕСЃС‚СѓРї] РљРѕРјР°РЅРґР° РґРѕСЃС‚СѓРїРЅР° СЃ 1-РіРѕ СѓСЂРѕРІРЅСЏ Р°РґРјРёРЅРёСЃС‚СЂР°С†РёРё.'); return; }
+    if (!modelName) {
+        return player.outputChatBox('!{#FF0000}Р ВРЎРѓР С—Р С•Р В»РЎРЉР В·Р С•Р Р†Р В°Р Р…Р С‘Р Вµ: /veh [Р Р…Р В°Р В·Р Р†Р В°Р Р…Р С‘Р Вµ_Р СР В°РЎв‚¬Р С‘Р Р…РЎвЂ№]');
+    }
+
+    const pos = player.position;
+    const veh = mp.vehicles.new(mp.joaat(modelName), new mp.Vector3(pos.x + 2, pos.y, pos.z));
+    player.putIntoVehicle(veh, 0); // Р РЋР В°Р В¶Р В°Р ВµР С Р В·Р В° РЎР‚РЎС“Р В»РЎРЉ (Р СР ВµРЎРѓРЎвЂљР С• 0)
+    player.outputChatBox(`!{#00FF00}Р вЂ”Р В°РЎРѓР С—Р В°Р Р†Р Р…Р ВµР Р…Р В° Р СР В°РЎв‚¬Р С‘Р Р…Р В°: ${modelName}`);
+});
+
+// Р СџР С•Р В»РЎС“РЎвЂЎР ВµР Р…Р С‘Р Вµ РЎвЂљР ВµР С”РЎС“РЎвЂ°Р С‘РЎвЂ¦ Р С”Р С•Р С•РЎР‚Р Т‘Р С‘Р Р…Р В°РЎвЂљ: /pos
+mp.events.addCommand('pos', (player) => {
+    if (Number(player.adminLevel || 0) < 1) { player.outputChatBox('!{#ef4444}[Р”РѕСЃС‚СѓРї] РљРѕРјР°РЅРґР° РґРѕСЃС‚СѓРїРЅР° СЃ 1-РіРѕ СѓСЂРѕРІРЅСЏ Р°РґРјРёРЅРёСЃС‚СЂР°С†РёРё.'); return; }
+    const pos = player.position;
+    const heading = player.heading;
+    const text = `X: ${pos.x.toFixed(2)}, Y: ${pos.y.toFixed(2)}, Z: ${pos.z.toFixed(2)}, H: ${heading.toFixed(2)}`;
+
+    player.outputChatBox(`!{#FFD700}[Р С™Р С•Р С•РЎР‚Р Т‘Р С‘Р Р…Р В°РЎвЂљРЎвЂ№] ${text}`);
+    console.log(`[POS] ${player.name}: ${text}`); // Р вЂќРЎС“Р В±Р В»Р С‘РЎР‚РЎС“Р ВµР С Р Р† Р С”Р С•Р Р…РЎРѓР С•Р В»РЎРЉ РЎРѓР ВµРЎР‚Р Р†Р ВµРЎР‚Р В°, РЎвЂЎРЎвЂљР С•Р В±РЎвЂ№ РЎС“Р Т‘Р С•Р В±Р Р…Р С• Р С”Р С•Р С—Р С‘РЎР‚Р С•Р Р†Р В°РЎвЂљРЎРЉ
+});
+
+// РўРµР»РµРїРѕСЂС‚ РїРѕ РєРѕРѕСЂРґРёРЅР°С‚Р°Рј (РґР»СЏ tpm)
+mp.events.add('server:tpToCoords', (player, x, y, z) => {
+    if (!player.adminLevel || player.adminLevel < 2) return;
+    player.position = new mp.Vector3(x, y, z);
+    player.outputChatBox('!{#10b981}[Admin] РўРµР»РµРїРѕСЂС‚ РЅР° РјРµС‚РєСѓ РІС‹РїРѕР»РЅРµРЅ.');
+});
+
+
+
+require('./admin_extra');
+
+
+
+========== FILE: packages\rp_core\auth.js ==========
+
+const crypto = require('crypto');
+const db = require('./db');
+const { spawnPlayerVehicles } = require('./vehicles');
+const { loadClothes } = require('./clothes');
+const demorgan = require('./demorgan');
+
+const spawnPos = new mp.Vector3(-1037.7, -2737.8, 20.1);
+const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function hashPassword(password) {
+    return crypto.createHash('sha256').update(password).digest('hex');
+}
+
+// РџСЂРѕРІРµСЂРєР° Р°РєРєР°СѓРЅС‚Р° РїРѕ Social Club
+mp.events.add('server:checkAccount', async (player) => {
+    try {
+        const [rows] = await db.query(
+            'SELECT login FROM accounts WHERE social_club = ? LIMIT 1',
+            [player.socialClub]
+        );
+        if (rows.length > 0) {
+            player.call('client:openAuth', ['login', rows[0].login]);
+        } else {
+            player.call('client:openAuth', ['register', '']);
+        }
+    } catch (err) {
+        console.error('[AUTH] РћС€РёР±РєР° РїСЂРѕРІРµСЂРєРё Р°РєРєР°СѓРЅС‚Р°:', err);
+    }
+});
+
+// Р РµРіРёСЃС‚СЂР°С†РёСЏ
+mp.events.add('server:register', async (player, login, email, password) => {
+    try {
+        login = (login || '').trim();
+        email = (email || '').trim().toLowerCase();
+        password = (password || '').trim();
+
+        if (login.length < 3 || login.length > 24) {
+            return player.call('client:authError', ['Р›РѕРіРёРЅ РѕС‚ 3 РґРѕ 24 СЃРёРјРІРѕР»РѕРІ']);
+        }
+        if (!emailRegex.test(email)) {
+            return player.call('client:authError', ['РќРµРєРѕСЂСЂРµРєС‚РЅС‹Р№ С„РѕСЂРјР°С‚ РїРѕС‡С‚С‹']);
+        }
+        if (password.length < 6) {
+            return player.call('client:authError', ['РџР°СЂРѕР»СЊ РјРёРЅРёРјСѓРј 6 СЃРёРјРІРѕР»РѕРІ']);
+        }
+
+        const [rows] = await db.query(
+            'SELECT login, email FROM accounts WHERE login = ? OR email = ?',
+            [login, email]
+        );
+
+        if (rows.length > 0) {
+            if (rows[0].login.toLowerCase() === login.toLowerCase()) {
+                return player.call('client:authError', ['Р­С‚РѕС‚ Р»РѕРіРёРЅ СѓР¶Рµ Р·Р°РЅСЏС‚']);
+            }
+            return player.call('client:authError', ['Р­С‚Р° РїРѕС‡С‚Р° СѓР¶Рµ РёСЃРїРѕР»СЊР·СѓРµС‚СЃСЏ']);
+        }
+
+        const [result] = await db.query(
+            'INSERT INTO accounts (login, email, password, social_club, money, bank) VALUES (?, ?, ?, ?, 5000, 0)',
+            [login, email, hashPassword(password), player.socialClub]
+        );
+
+        await spawnAuthorizedPlayer(player, {
+            id: result.insertId,
+            login,
+            money: 5000,
+            bank: 0,
+            admin_level: 0,
+            faction_id: 0,
+            faction_rank: 0
+        });
+    } catch (err) {
+        console.error('[AUTH] РћС€РёР±РєР° СЂРµРіРёСЃС‚СЂР°С†РёРё:', err);
+        player.call('client:authError', ['РћС€РёР±РєР° СЃРµСЂРІРµСЂР°']);
+    }
+});
+
+// РђРІС‚РѕСЂРёР·Р°С†РёСЏ
+mp.events.add('server:login', async (player, login, password) => {
+    try {
+        const [rows] = await db.query('SELECT * FROM accounts WHERE login = ?', [login.trim()]);
+        if (rows.length === 0) {
+            return player.call('client:authError', ['РђРєРєР°СѓРЅС‚ РЅРµ РЅР°Р№РґРµРЅ']);
+        }
+
+        const account = rows[0];
+        if (account.password !== hashPassword(password.trim())) {
+            return player.call('client:authError', ['РќРµРІРµСЂРЅС‹Р№ РїР°СЂРѕР»СЊ']);
+        }
+
+        const [activeBans] = await db.query(
+            'SELECT id, reason, expires_at FROM bans WHERE account_id = ? AND expires_at > ? ORDER BY expires_at DESC LIMIT 1',
+            [account.id, Date.now()]
+        );
+
+        if (activeBans.length > 0) {
+            const ban = activeBans[0];
+            const expiresText = new Date(Number(ban.expires_at)).toLocaleString('ru-RU', {
+                timeZone: 'Europe/Moscow'
+            });
+
+            return player.call('client:authError', [
+                `Account banned. Reason: ${ban.reason}. Expires: ${expiresText}`
+            ]);
+        }
+
+        await db.query(
+            'DELETE FROM bans WHERE account_id = ? AND expires_at <= ?',
+            [account.id, Date.now()]
+        );
+        await spawnAuthorizedPlayer(player, account);
+    } catch (err) {
+        console.error('[AUTH] РћС€РёР±РєР° РІС…РѕРґР°:', err);
+        player.call('client:authError', ['РћС€РёР±РєР° СЃРµСЂРІРµСЂР°']);
+    }
+});
+
+async function spawnAuthorizedPlayer(player, account) {
+    await db.query(`
+        CREATE TABLE IF NOT EXISTS player_mutes (
+            account_id INT PRIMARY KEY,
+            muted_until BIGINT NOT NULL,
+            admin_name VARCHAR(64) NOT NULL,
+            reason VARCHAR(255) NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        )
+    `);
+
+    const [muteRows] = await db.query(
+        'SELECT muted_until FROM player_mutes WHERE account_id = ? LIMIT 1',
+        [account.id]
+    );
+
+    player.muteUntil = muteRows.length ? Number(muteRows[0].muted_until) : 0;
+
+    if (player.muteUntil <= Date.now()) {
+        player.muteUntil = 0;
+        await db.query(
+            'DELETE FROM player_mutes WHERE account_id = ?',
+            [account.id]
+        );
+    }
+    player.accountId = account.id;
+    player.setVariable('accountId', account.id);
+    player.setVariable('money', account.money || 0);
+    player.setVariable('bank', account.bank || 0);
+    player.adminLevel = account.admin_level || 0;
+    player.call('client:setAdminLevel', [player.adminLevel]);
+    player.factionId = account.faction_id || 0;
+    player.factionRank = account.faction_rank || 0;
+    player.setVariable('factionId', player.factionId);
+    player.setVariable('factionRank', player.factionRank);
+
+    player.model = mp.joaat('mp_m_freemode_01');
+    player.name = account.login;
+
+    // РџРѕРґРіСЂСѓР¶Р°РµРј РѕРґРµР¶РґСѓ Рё Р»РёС‡РЅС‹Р№ С‚СЂР°РЅСЃРїРѕСЂС‚ РёР· Р‘Р”
+    await loadClothes(player).catch((e) => console.error('[CLOTHES]', e));
+    await spawnPlayerVehicles(player).catch((e) => console.error('[VEHICLES]', e));
+
+    const isDetained = await demorgan.applyOnLogin(player, account.id);
+    player.call('client:authSuccess');
+    player.outputChatBox(`!{#10b981}[РЎРµСЂРІРµСЂ] Р”РѕР±СЂРѕ РїРѕР¶Р°Р»РѕРІР°С‚СЊ, ${account.login}!`);
+
+    // РћС‚РєСЂС‹РІР°РµРј РјРµРЅСЋ РІС‹Р±РѕСЂР° СЃРїР°РІРЅР°
+    if (!isDetained && global.openSpawnMenu) {
+        global.openSpawnMenu(player);
+    }
+}
+
+
+========== FILE: packages\rp_core\economy.js ==========
+
+
+const db = require('./db');
+const { addItem } = require('./inventory');
+
+// Каталог магазина: ID должны совпадать с ID в CEF
+const SHOP_PRODUCTS = {
+    1: { itemKey: 'cola', price: 150, name: 'Coca-Cola' },
+    2: { itemKey: 'sprite', price: 150, name: 'Sprite' },
+    3: { itemKey: 'fanta', price: 150, name: 'Fanta' },
+    4: { itemKey: 'water', price: 100, name: 'Вода' },
+    5: { itemKey: 'juice', price: 200, name: 'Сок' },
+    6: { itemKey: 'energy', price: 250, name: 'Энергетик' },
+    7: { itemKey: 'tea', price: 120, name: 'Чай' },
+    8: { itemKey: 'coffee', price: 180, name: 'Кофе' }
+};
+
+// Позиция магазина 24/7
+const SHOP24_POS = new mp.Vector3(25.7, -1347.3, 29.5);
+
+// Защита от одновременных покупок
+const shop24Processing = new Set();
+
+// Маркер магазина
+mp.markers.new(
+    1,
+    new mp.Vector3(SHOP24_POS.x, SHOP24_POS.y, SHOP24_POS.z - 1.0),
+    1.5,
+    {
+        color: [255, 165, 0, 180],
+        visible: false
+    }
+);
+
+// Подсказка магазина
+mp.labels.new(
+    '~o~Магазин 24/7~n~~w~Нажмите ~g~E~w~ чтобы открыть',
+    new mp.Vector3(SHOP24_POS.x, SHOP24_POS.y, SHOP24_POS.z + 0.5),
+    {
+        los: true,
+        font: 4,
+        drawDistance: 10
+    }
+);
+
+// Изменение денег с сохранением в MySQL
+async function changeMoney(player, amount) {
+    if (!player || !player.accountId) return false;
+
+    const currentMoney = Number(player.getVariable('money')) || 0;
+    const newMoney = currentMoney + amount;
+
+    if (!Number.isFinite(newMoney) || newMoney < 0) {
+        return false;
+    }
+
+    await db.query(
+        'UPDATE accounts SET money = ? WHERE id = ?',
+        [newMoney, player.accountId]
+    );
+
+    player.setVariable('money', newMoney);
+
+    return true;
+}
+
+// Покупка в Shop24
+mp.events.add('server:shop24Purchase', async (player, productId) => {
+    if (!player || !player.accountId) return;
+
+    const id = Number(productId);
+    const product = SHOP_PRODUCTS[id];
+
+    if (!product) {
+        return player.outputChatBox(
+            '!{#FF0000}[Shop24] Товар не найден.'
+        );
+    }
+
+    const accountId = player.accountId;
+
+    if (shop24Processing.has(accountId)) {
+        return player.outputChatBox(
+            '!{#FF0000}[Shop24] Подождите, предыдущая покупка обрабатывается.'
+        );
+    }
+
+    shop24Processing.add(accountId);
+
+    try {
+        const currentMoney = Number(player.getVariable('money')) || 0;
+
+        if (currentMoney < product.price) {
+            return player.outputChatBox(
+                '!{#FF0000}[Shop24] Недостаточно денег!'
+            );
+        }
+
+        const moneyChanged = await changeMoney(player, -product.price);
+
+        if (!moneyChanged) {
+            return player.outputChatBox(
+                '!{#FF0000}[Shop24] Не удалось списать деньги.'
+            );
+        }
+
+        const itemAdded = await addItem(player, product.itemKey, 1);
+
+        if (!itemAdded) {
+            await changeMoney(player, product.price);
+
+            return player.outputChatBox(
+                '!{#FF0000}[Shop24] Не удалось выдать товар. Деньги возвращены.'
+            );
+        }
+
+        player.outputChatBox(
+            `!{#00FF00}[Shop24] Вы купили ${product.name} за $${product.price}`
+        );
+
+        // Закрываем Shop24 после успешной покупки
+        player.call('cef:closeShop24');
+
+    } catch (error) {
+        console.error('[Shop24] Ошибка покупки:', error);
+
+        player.outputChatBox(
+            '!{#FF0000}[Shop24] Ошибка обработки покупки. Обратитесь к администрации.'
+        );
+    } finally {
+        shop24Processing.delete(accountId);
+    }
+});
+
+// Взаимодействие с магазином 24/7
+mp.events.add('server:salonInteract', (player) => {
+    if (!player || !player.accountId) return;
+    if (player.dist(SHOP24_POS) > 2.5) return;
+
+    player.call('client:openShop24');
+});
+
+// Команда выдачи денег: /givemoney 1500
+mp.events.addCommand('givemoney', async (player, fullText, amountStr) => {
+    if (Number(player.adminLevel || 0) < 1) { player.outputChatBox('!{#ef4444}[Доступ] Команда доступна с 1-го уровня администрации.'); return; }
+    const amount = Number.parseInt(amountStr, 10);
+
+    if (!Number.isFinite(amount) || amount === 0) {
+        return player.outputChatBox(
+            '!{#FF0000}Использование: /givemoney [сумма]'
+        );
+    }
+
+    try {
+        const success = await changeMoney(player, amount);
+
+        if (success) {
+            player.outputChatBox(
+                `!{#00FF00}[Экономика] Баланс изменён на $${amount}`
+            );
+        } else {
+            player.outputChatBox(
+                '!{#FF0000}[Ошибка] Недостаточно средств или вы не авторизованы.'
+            );
+        }
+    } catch (error) {
+        console.error('[Economy] Ошибка изменения денег:', error);
+
+        player.outputChatBox(
+            '!{#FF0000}[Экономика] Ошибка сохранения денег.'
+        );
+    }
+});
+
+module.exports = { changeMoney };
+
+
+========== FILE: packages\rp_core\inventory.js ==========
+
+const db = require('./db');
+
+const MAX_WEIGHT = 30.0;
+// WORLD_KEY_OBJECTS
+const worldKeyObjects = new Map();
+const KEY_OBJECT_MODEL = 'prop_keys_01';
+
+function createWorldKeyObject(drop) {
+    const id = Number(drop.id);
+    if (!id || worldKeyObjects.has(id)) return;
+
+    const object = mp.objects.new(
+        mp.joaat(KEY_OBJECT_MODEL),
+        new mp.Vector3(Number(drop.x), Number(drop.y), Number(drop.z) - 0.92)
+    );
+    object.dimension = Number(drop.dimension || 0);
+    object.setVariable('worldDropId', id);
+    worldKeyObjects.set(id, object);
+}
+
+function destroyWorldKeyObject(id) {
+    const object = worldKeyObjects.get(Number(id));
+    if (object) {
+        try { object.destroy(); } catch (e) {}
+        worldKeyObjects.delete(Number(id));
+    }
+}
+
+async function restoreWorldKeyObjects() {
+    try {
+        const [drops] = await db.query(
+            'SELECT id,item_key,x,y,z,dimension FROM world_dropped_items'
+        );
+        for (const drop of drops) {
+            if (/^vehicle_key_\d+_[a-f0-9]+$/i.test(drop.item_key)) {
+                createWorldKeyObject(drop);
+            }
+        }
+        console.log(`[Inventory] Restored ${worldKeyObjects.size} dropped key objects.`);
+    } catch (e) {
+        console.error('[Inventory] restore dropped keys:', e.message);
+    }
+}
+
+setTimeout(restoreWorldKeyObjects, 1500);
+
+const ITEMS = {
+    medkit: {
+        name: 'Аптечка',
+        icon: '🩹',
+        weight: 0.8,
+        color: '#10b981',
+        desc: 'Медицинский набор первой помощи. Полностью восстанавливает здоровье до 100 HP.',
+        use: (player) => {
+            player.health = 100;
+            player.outputChatBox('!{#10b981}[Инвентарь] Вы использовали аптечку (+100 HP).');
+            return true;
+        }
+    },
+    armour: {
+        name: 'Лёгкий бронежилет',
+        icon: '🦺',
+        weight: 3.5,
+        color: '#8b5cf6',
+        desc: 'Элемент индивидуальной защиты. Восстанавливает запас брони до 100%.',
+        use: (player) => {
+            player.armour = 100;
+            player.outputChatBox('!{#8b5cf6}[Инвентарь] Вы надели лёгкий бронежилет (+100 брони).');
+            return true;
+        }
+    },
+    burger: {
+        name: 'Бургер',
+        icon: '🍔',
+        weight: 0.4,
+        color: '#f59e0b',
+        desc: 'Сытный бургер из закусочной. Восстанавливает +25 HP.',
+        use: (player) => {
+            player.health = Math.min(100, player.health + 25);
+            player.outputChatBox('!{#10b981}[Инвентарь] Вы съели бургер (+25 HP).');
+            return true;
+        }
+    },
+    water: {
+        name: 'Бутылка воды',
+        icon: '💧',
+        weight: 0.5,
+        color: '#38bdf8',
+        desc: 'Чистая питьевая вода. Утоляет жажду и восстанавливает +10 HP.',
+        use: (player) => {
+            player.health = Math.min(100, player.health + 10);
+            player.outputChatBox('!{#38bdf8}[Инвентарь] Вы выпили воды.');
+            return true;
+        }
+    },
+    repairkit: {
+        name: 'Ремкомплект',
+        icon: '🔧',
+        weight: 2.5,
+        color: '#ef4444',
+        desc: 'Набор инструментов для полевого ремонта. Чинит транспорт, в котором вы сидите.',
+        use: (player) => {
+            if (!player.vehicle) {
+                player.outputChatBox('!{#ef4444}[Инвентарь] Нужно находиться внутри транспорта.');
+                return false;
+            }
+            player.vehicle.repair();
+            player.outputChatBox('!{#10b981}[Инвентарь] Транспорт успешно отремонтирован!');
+            return true;
+        }
+    },
+    // Shop24 items
+    cola: {
+        name: 'Coca-Cola',
+        icon: '🥤',
+        weight: 0.5,
+        color: '#ef4444',
+        desc: 'Охлаждающая газировка. Восстанавливает +15 HP.',
+        use: (player) => {
+            player.health = Math.min(100, player.health + 15);
+            player.outputChatBox('!{#ef4444}[Инвентарь] Вы выпили Coca-Cola (+15 HP).');
+            return true;
+        }
+    },
+    sprite: {
+        name: 'Sprite',
+        icon: '🥤',
+        weight: 0.5,
+        color: '#84cc16',
+        desc: 'Лимонно-лимонная газировка. Восстанавливает +15 HP.',
+        use: (player) => {
+            player.health = Math.min(100, player.health + 15);
+            player.outputChatBox('!{#84cc16}[Инвентарь] Вы выпили Sprite (+15 HP).');
+            return true;
+        }
+    },
+    fanta: {
+        name: 'Fanta',
+        icon: '🥤',
+        weight: 0.5,
+        color: '#f97316',
+        desc: 'Апельсиновая газировка. Восстанавливает +15 HP.',
+        use: (player) => {
+            player.health = Math.min(100, player.health + 15);
+            player.outputChatBox('!{#f97316}[Инвентарь] Вы выпили Fanta (+15 HP).');
+            return true;
+        }
+    },
+    juice: {
+        name: 'Сок',
+        icon: '🧃',
+        weight: 0.5,
+        color: '#eab308',
+        desc: 'Натуральный фруктовый сок. Восстанавливает +20 HP.',
+        use: (player) => {
+            player.health = Math.min(100, player.health + 20);
+            player.outputChatBox('!{#eab308}[Инвентарь] Вы выпили сок (+20 HP).');
+            return true;
+        }
+    },
+    energy: {
+        name: 'Энергетик',
+        icon: '⚡',
+        weight: 0.5,
+        color: '#a855f7',
+        desc: 'Энергетический напиток. Восстанавливает +30 HP и даёт бодрость.',
+        use: (player) => {
+            player.health = Math.min(100, player.health + 30);
+            player.outputChatBox('!{#a855f7}[Инвентарь] Вы выпили энергетик (+30 HP).');
+            return true;
+        }
+    },
+    tea: {
+        name: 'Чай',
+        icon: '🍵',
+        weight: 0.3,
+        color: '#84cc16',
+        desc: 'Горячий чай. Восстанавливает +10 HP.',
+        use: (player) => {
+            player.health = Math.min(100, player.health + 10);
+            player.outputChatBox('!{#84cc16}[Инвентарь] Вы выпили чай (+10 HP).');
+            return true;
+        }
+    },
+    coffee: {
+        name: 'Кофе',
+        icon: '☕',
+        weight: 0.3,
+        color: '#92400e',
+        desc: 'Натуральный кофе. Восстанавливает +15 HP.',
+        use: (player) => {
+            player.health = Math.min(100, player.health + 15);
+            player.outputChatBox('!{#92400e}[Инвентарь] Вы выпили кофе (+15 HP).');
+            return true;
+        }
+    }
+};
+
+async function syncInventory(player) {
+    if (!player.accountId) return;
+
+    const [rows] = await db.query(
+        'SELECT item_key, amount FROM inventory WHERE account_id = ? AND amount > 0',
+        [player.accountId]
+    );
+
+    const vehicleIds = [...new Set(rows
+        .map(r => /^vehicle_key_(\d+)_([a-f0-9]+)$/i.exec(r.item_key))
+        .filter(Boolean)
+        .map(m => Number(m[1])))];
+
+    const vehicleNames = {};
+    if (vehicleIds.length) {
+        const marks = vehicleIds.map(() => '?').join(',');
+        const [cars] = await db.query(
+            `SELECT id, name, plate FROM vehicles WHERE id IN (${marks})`,
+            vehicleIds
+        );
+        cars.forEach(car => vehicleNames[car.id] = car);
+    }
+
+    let totalWeight = 0;
+    const items = [];
+
+    for (const r of rows) {
+        const cfg = ITEMS[r.item_key];
+
+        if (cfg) {
+            const stackWeight = +(cfg.weight * r.amount).toFixed(2);
+            totalWeight += stackWeight;
+            items.push({
+                key: r.item_key,
+                name: cfg.name,
+                icon: cfg.icon,
+                weight: cfg.weight,
+                stackWeight,
+                color: cfg.color,
+                desc: cfg.desc,
+                amount: r.amount,
+                serial: `RP-${String(player.accountId).padStart(4, '0')}-${r.item_key.slice(0, 3).toUpperCase()}`
+            });
+            continue;
+        }
+
+        const keyMatch = /^vehicle_key_(\d+)_([a-f0-9]+)$/i.exec(r.item_key);
+        if (!keyMatch) continue;
+
+        const car = vehicleNames[Number(keyMatch[1])];
+        if (!car) continue;
+
+        const weight = 0.05;
+        totalWeight += weight;
+        items.push({
+            key: r.item_key,
+            name: `Ключ — ${car.name}`,
+            icon: '🔑',
+            weight,
+            stackWeight: weight,
+            color: '#f59e0b',
+            desc: `Ключ от автомобиля ${car.name}. Номер: ${car.plate}. Серийный номер: ${keyMatch[2].toUpperCase()}`,
+            amount: 1,
+            serial: keyMatch[2].toUpperCase(),
+            isVehicleKey: true
+        });
+    }
+
+    const payload = {
+        name: player.name,
+        hp: Math.max(0, Math.min(100, Math.round(player.health))),
+        armour: Math.max(0, Math.min(100, Math.round(player.armour))),
+        weight: +totalWeight.toFixed(2),
+        maxWeight: MAX_WEIGHT,
+        items
+    };
+
+    player.call('client:setInventory', [JSON.stringify(payload)]);
+}async function addItem(player, itemKey, amount = 1) {
+    if (!player.accountId || !ITEMS[itemKey] || amount <= 0) return false;
+    await db.query(
+        `INSERT INTO inventory (account_id, item_key, amount)
+         VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE amount = amount + VALUES(amount)`,
+        [player.accountId, itemKey, amount]
+    );
+    await syncInventory(player);
+    return true;
+}
+
+mp.events.add('server:getInventory', (player) => syncInventory(player));
+
+mp.events.add('server:useItem', async (player, itemKey) => {
+    if (!player.accountId || !ITEMS[itemKey]) return;
+
+    const [rows] = await db.query(
+        'SELECT amount FROM inventory WHERE account_id = ? AND item_key = ?',
+        [player.accountId, itemKey]
+    );
+    if (!rows.length || rows[0].amount <= 0) return;
+
+    const used = ITEMS[itemKey].use(player);
+    if (!used) return;
+
+    if (rows[0].amount === 1) {
+        await db.query('DELETE FROM inventory WHERE account_id = ? AND item_key = ?', [player.accountId, itemKey]);
+    } else {
+        await db.query('UPDATE inventory SET amount = amount - 1 WHERE account_id = ? AND item_key = ?', [player.accountId, itemKey]);
+    }
+    await syncInventory(player);
+});
+
+mp.events.add('server:dropItem', async (player, itemKey) => {
+    if (!player.accountId || typeof itemKey !== 'string') return;
+
+    const keyMatch = /^vehicle_key_(\d+)_([a-f0-9]+)$/i.exec(itemKey);
+
+    if (keyMatch) {
+        try {
+            const vehicleId = Number(keyMatch[1]);
+            let droppedObject = null;
+            await db.transaction(async conn => {
+                const [rows] = await conn.query(
+                    'SELECT id FROM inventory WHERE account_id = ? AND item_key = ? FOR UPDATE',
+                    [player.accountId, itemKey]
+                );
+                if (!rows.length) throw new Error('KEY_NOT_FOUND');
+
+                const [dropResult] = await conn.query(
+                    'INSERT INTO world_dropped_items (item_key,x,y,z,dimension) VALUES (?,?,?,?,?)',
+                    [itemKey, player.position.x, player.position.y, player.position.z, player.dimension || 0]
+                );
+                droppedObject = {
+                    id: dropResult.insertId,
+                    item_key: itemKey,
+                    x: player.position.x,
+                    y: player.position.y,
+                    z: player.position.z,
+                    dimension: player.dimension || 0
+                };
+                await conn.query(
+                    'DELETE FROM inventory WHERE account_id = ? AND item_key = ?',
+                    [player.accountId, itemKey]
+                );
+            });
+
+            if (droppedObject) createWorldKeyObject(droppedObject);
+
+            const [remaining] = await db.query(
+                'SELECT COUNT(*) AS total FROM inventory WHERE account_id = ? AND item_key LIKE ?',
+                [player.accountId, `vehicle_key_${vehicleId}_%`]
+            );
+            if (!Number(remaining[0].total)) {
+                await db.query(
+                    'DELETE FROM vehicle_keys WHERE vehicle_id = ? AND account_id = ?',
+                    [vehicleId, player.accountId]
+                );
+                mp.vehicles.forEach(v => {
+                    if (Number(v.dbId) === vehicleId) {
+                        v.keyAccountIds = (v.keyAccountIds || []).filter(id => Number(id) !== Number(player.accountId));
+                    }
+                });
+            }
+
+            player.outputChatBox('!{#f59e0b}[Инвентарь] Ключ выброшен. Подобрать его можно клавишей F2.');
+            await syncInventory(player);
+        } catch (e) {
+            console.error('[VehicleKeys] drop:', e.message);
+        }
+        return;
+    }
+
+    if (!ITEMS[itemKey]) return;
+    await db.query('DELETE FROM inventory WHERE account_id = ? AND item_key = ?', [player.accountId, itemKey]);
+    player.outputChatBox(`!{#f59e0b}[Инвентарь] Вы выбросили: ${ITEMS[itemKey].name}.`);
+    await syncInventory(player);
+});
+
+mp.events.add('server:transferItem', async (player, itemKey) => {
+    if (!player.accountId || typeof itemKey !== 'string') return;
+
+    let target = null;
+    let bestDistance = 2.5;
+
+    mp.players.forEach(p => {
+        if (p === player || !p.accountId || p.dimension !== player.dimension) return;
+        const d = player.dist(p.position);
+        if (d <= bestDistance) {
+            bestDistance = d;
+            target = p;
+        }
+    });
+
+    if (!target) {
+        return player.outputChatBox('!{#ef4444}[Инвентарь] Рядом нет игрока, которому можно передать предмет.');
+    }
+
+    const keyMatch = /^vehicle_key_(\d+)_([a-f0-9]+)$/i.exec(itemKey);
+
+    try {
+        await db.transaction(async conn => {
+            const [sourceRows] = await conn.query(
+                'SELECT amount FROM inventory WHERE account_id = ? AND item_key = ? FOR UPDATE',
+                [player.accountId, itemKey]
+            );
+            if (!sourceRows.length || Number(sourceRows[0].amount) < 1) {
+                throw new Error('ITEM_NOT_FOUND');
+            }
+
+            if (keyMatch) {
+                const [targetRows] = await conn.query(
+                    'SELECT id FROM inventory WHERE account_id = ? AND item_key = ?',
+                    [target.accountId, itemKey]
+                );
+                if (targetRows.length) throw new Error('ALREADY_HAS_KEY');
+
+                await conn.query(
+                    'UPDATE inventory SET account_id = ? WHERE account_id = ? AND item_key = ?',
+                    [target.accountId, player.accountId, itemKey]
+                );
+            } else {
+                if (!ITEMS[itemKey]) throw new Error('INVALID_ITEM');
+
+                if (Number(sourceRows[0].amount) === 1) {
+                    await conn.query(
+                        'DELETE FROM inventory WHERE account_id = ? AND item_key = ?',
+                        [player.accountId, itemKey]
+                    );
+                } else {
+                    await conn.query(
+                        'UPDATE inventory SET amount = amount - 1 WHERE account_id = ? AND item_key = ?',
+                        [player.accountId, itemKey]
+                    );
+                }
+
+                await conn.query(
+                    `INSERT INTO inventory (account_id,item_key,amount)
+                     VALUES (?,?,1)
+                     ON DUPLICATE KEY UPDATE amount = amount + 1`,
+                    [target.accountId, itemKey]
+                );
+            }
+        });
+
+        if (keyMatch) {
+            const vehicleId = Number(keyMatch[1]);
+            await db.query(
+                `INSERT INTO vehicle_keys (vehicle_id,account_id) VALUES (?,?)
+                 ON DUPLICATE KEY UPDATE account_id = VALUES(account_id)`,
+                [vehicleId, target.accountId]
+            );
+
+            const [remaining] = await db.query(
+                'SELECT COUNT(*) AS total FROM inventory WHERE account_id = ? AND item_key LIKE ?',
+                [player.accountId, `vehicle_key_${vehicleId}_%`]
+            );
+            if (!Number(remaining[0].total)) {
+                await db.query(
+                    'DELETE FROM vehicle_keys WHERE vehicle_id = ? AND account_id = ?',
+                    [vehicleId, player.accountId]
+                );
+                mp.vehicles.forEach(v => {
+                    if (Number(v.dbId) === vehicleId) {
+                        v.keyAccountIds = (v.keyAccountIds || []).filter(id => Number(id) !== Number(player.accountId));
+                    }
+                });
+            }
+
+            mp.vehicles.forEach(v => {
+                if (Number(v.dbId) === vehicleId) {
+                    if (!Array.isArray(v.keyAccountIds)) v.keyAccountIds = [];
+                    if (!v.keyAccountIds.some(id => Number(id) === Number(target.accountId))) {
+                        v.keyAccountIds.push(Number(target.accountId));
+                    }
+                }
+            });
+        }
+
+        player.outputChatBox(`!{#10b981}[Инвентарь] Предмет передан игроку ${target.name}.`);
+        target.outputChatBox(`!{#10b981}[Инвентарь] Игрок ${player.name} передал вам предмет.`);
+        await syncInventory(player);
+        await syncInventory(target);
+    } catch (e) {
+        const message = e.message === 'ALREADY_HAS_KEY'
+            ? 'У игрока уже есть этот экземпляр ключа.'
+            : 'Не удалось передать предмет.';
+        player.outputChatBox(`!{#ef4444}[Инвентарь] ${message}`);
+        console.error('[Inventory] transfer:', e.message);
+    }
+});
+
+mp.events.add('server:pickupDroppedItem', async player => {
+    if (!player.accountId) return;
+
+    try {
+        const [drops] = await db.query(
+            'SELECT id,item_key,x,y,z FROM world_dropped_items WHERE dimension = ?',
+            [player.dimension || 0]
+        );
+
+        let nearest = null;
+        let nearestDistance = 2.5;
+
+        for (const drop of drops) {
+            const dx = player.position.x - drop.x;
+            const dy = player.position.y - drop.y;
+            const dz = player.position.z - drop.z;
+            const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (distance <= nearestDistance) {
+                nearestDistance = distance;
+                nearest = drop;
+            }
+        }
+
+        if (!nearest) {
+            return player.outputChatBox('!{#f59e0b}[Подбор] Рядом нет выброшенных предметов.');
+        }
+
+        const keyMatch = /^vehicle_key_(\d+)_([a-f0-9]+)$/i.exec(nearest.item_key);
+
+        await db.transaction(async conn => {
+            const [locked] = await conn.query(
+                'SELECT id,item_key FROM world_dropped_items WHERE id = ? FOR UPDATE',
+                [nearest.id]
+            );
+            if (!locked.length) throw new Error('ALREADY_PICKED_UP');
+
+            await conn.query(
+                'INSERT INTO inventory (account_id,item_key,amount) VALUES (?,?,1)',
+                [player.accountId, nearest.item_key]
+            );
+            await conn.query('DELETE FROM world_dropped_items WHERE id = ?', [nearest.id]);
+        });
+
+        destroyWorldKeyObject(nearest.id);
+
+        if (keyMatch) {
+            const vehicleId = Number(keyMatch[1]);
+            await db.query(
+                'INSERT INTO vehicle_keys (vehicle_id,account_id) VALUES (?,?) ON DUPLICATE KEY UPDATE account_id = VALUES(account_id)',
+                [vehicleId, player.accountId]
+            );
+            mp.vehicles.forEach(v => {
+                if (Number(v.dbId) === vehicleId) {
+                    if (!Array.isArray(v.keyAccountIds)) v.keyAccountIds = [];
+                    if (!v.keyAccountIds.some(id => Number(id) === Number(player.accountId))) {
+                        v.keyAccountIds.push(Number(player.accountId));
+                    }
+                }
+            });
+        }
+
+        player.outputChatBox('!{#10b981}[Подбор] Предмет подобран.');
+        await syncInventory(player);
+    } catch (e) {
+        player.outputChatBox('!{#ef4444}[Подбор] Не удалось подобрать предмет.');
+        console.error('[Inventory] pickup:', e.message);
+    }
+});
+
+mp.events.addCommand('giveitem', async (player, fullText, idStr, itemKey, amountStr) => {
+    if (!player.adminLevel || player.adminLevel < 2) {
+        return player.outputChatBox('!{#ef4444}[Админ] Недостаточно прав.');
+    }
+    const target = mp.players.at(parseInt(idStr));
+    const amount = parseInt(amountStr) || 1;
+
+    if (!target || !ITEMS[itemKey]) {
+        const keys = Object.keys(ITEMS).join(', ');
+        return player.outputChatBox(`!{#ef4444}Использование: /giveitem [id] [${keys}] [кол-во]`);
+    }
+
+    await addItem(target, itemKey, amount);
+    player.outputChatBox(`!{#10b981}[Админ] Выдано ${ITEMS[itemKey].name} (${amount} шт.) игроку [${target.id}].`);
+});
+
+module.exports = { addItem, ITEMS, syncInventory };
+
+========== FILE: client_packages\index.js ==========
+
+let authBrowser = null;
+let hudBrowser = null;
+
+// PLITKOKLAD RP вЂ” VEHICLE CONTROLS
+let plitSeatbeltEnabled = false;
+
+function togglePlitSeatbelt() {
+    const player = mp.players.local;
+    if (!player.vehicle) {
+        pushHudNotification('info', 'Р Р•РњР•РќР¬', 'РЎРЅР°С‡Р°Р»Р° СЃСЏРґСЊС‚Рµ РІ Р°РІС‚РѕРјРѕР±РёР»СЊ');
+        return;
+    }
+
+    plitSeatbeltEnabled = !plitSeatbeltEnabled;
+
+    // 32 вЂ” РІРѕР·РјРѕР¶РЅРѕСЃС‚СЊ РІС‹Р»РµС‚РµС‚СЊ С‡РµСЂРµР· Р»РѕР±РѕРІРѕРµ СЃС‚РµРєР»Рѕ.
+    player.setConfigFlag(32, !plitSeatbeltEnabled);
+
+    // Р—Р°РїСЂРµС‚ РІС‹С‚Р°СЃРєРёРІР°РЅРёСЏ РёР· Р°РІС‚РѕРјРѕР±РёР»СЏ.
+    player.setConfigFlag(26, plitSeatbeltEnabled);
+    player.setCanBeDraggedOut(!plitSeatbeltEnabled);
+
+    // Р—Р°С‰РёС‚Р° РѕС‚ РІС‹Р±СЂР°СЃС‹РІР°РЅРёСЏ СЃ РјРѕС‚РѕС†РёРєР»Р°.
+    player.setCanBeKnockedOffVehicle(plitSeatbeltEnabled ? 1 : 0);
+
+    pushHudNotification(
+        'success',
+        'Р Р•РњР•РќР¬',
+        plitSeatbeltEnabled ? 'Р РµРјРµРЅСЊ РїСЂРёСЃС‚С‘РіРЅСѓС‚' : 'Р РµРјРµРЅСЊ РѕС‚СЃС‚С‘РіРЅСѓС‚'
+    );
+}
+
+function enterPassengerVehicle() {
+    const player = mp.players.local;
+    const pos = player.position;
+    const vehicle = mp.game.vehicle.getClosestVehicle(pos.x, pos.y, pos.z, 5.0, 0, 70);
+
+    if (!vehicle || vehicle === 0) return;
+
+    // РџСЂРѕРІРµСЂСЏРµРј РїР°СЃСЃР°Р¶РёСЂСЃРєРёРµ РјРµСЃС‚Р°: 0 вЂ” РїРµСЂРµРґРЅРµРµ, РґР°Р»РµРµ Р·Р°РґРЅРёРµ.
+    for (let seat = 0; seat <= 7; seat++) {
+        if (mp.game.vehicle.isSeatFree(vehicle, seat)) {
+            mp.game.task.enterVehicle(player.handle, vehicle, 10000, seat, 1.0, 1, 0);
+            return;
+        }
+    }
+
+    if (typeof pushHudNotification === 'function')
+        pushHudNotification('warning', 'РђР’РўРћРњРћР‘РР›Р¬', 'РЎРІРѕР±РѕРґРЅС‹С… РїР°СЃСЃР°Р¶РёСЂСЃРєРёС… РјРµСЃС‚ РЅРµС‚');
+}
+let hudNotificationsReady = false;
+let pendingHudNotifications = [];
+let menuBrowser = null;
+let invBrowser = null;
+let bankBrowser = null;
+let clothesBrowser = null;
+let spawnBrowser = null;
+let shop24Browser = null;
+let autoshopBrowser = null;
+let pendingAutoshopData = null;
+let deathBrowser = null;
+let pendingDeathData = null;
+let vehicleKeysBrowser = null;
+let gmenuBrowser = null;
+let xmenuBrowser = null;
+
+let authCam = null;
+let camAngle = 0;
+let camInterval = null;
+let chatOpen = false;
+
+// Р вЂўР Т‘Р С‘Р Р…Р В°РЎРЏ Р С—РЎР‚Р С•Р Р†Р ВµРЎР‚Р С”Р В°: Р С•РЎвЂљР С”РЎР‚РЎвЂ№РЎвЂљР С• Р В»Р С‘ РЎвЂ¦Р С•РЎвЂљРЎРЉ Р С”Р В°Р С”Р С•Р Вµ-РЎвЂљР С• Р С•Р С”Р Р…Р С• Р С‘Р В»Р С‘ РЎвЂЎР В°РЎвЂљ
+let adminBrowser = null;
+function isAnyUiOpen() {
+    return Boolean(adminBrowser ||
+        chatOpen ||
+        authBrowser ||
+        spawnBrowser ||
+        menuBrowser ||
+        invBrowser ||
+        bankBrowser ||
+        clothesBrowser ||
+        shop24Browser ||
+        autoshopBrowser ||
+        deathBrowser ||
+        vehicleKeysBrowser ||
+        gmenuBrowser ||
+        xmenuBrowser ||
+        mp.players.local.isTypingInTextChat
+    );
+}
+
+// --- Р С™Р В°РЎРѓРЎвЂљР С•Р СР Р…РЎвЂ№Р в„– РЎвЂЎР В°РЎвЂљ Р С‘ РЎС“Р Р†Р ВµР Т‘Р С•Р СР В»Р ВµР Р…Р С‘РЎРЏ ---
+
+// --- Р•Р”РРќРђРЇ РЎРРЎРўР•РњРђ РР“Р РћР’Р«РҐ РљР›РђР’РРЁ ---
+const gameKeybinds = {};
+const gameKeybindHandlers = {};
+const savedKeybinds = mp.storage.data.keybinds || {};
+mp.storage.data.keybinds = savedKeybinds;
+
+function registerKeybind(id, defaultKey, onDown, onUp) {
+    let key = Number(savedKeybinds[id] || defaultKey);
+
+    if (!Number.isInteger(key) || key < 1 || key > 255) {
+        key = defaultKey;
+    }
+
+    // Resolve conflicts by finding a free key, falling back to default
+    let conflict = Object.keys(gameKeybinds).find(other => gameKeybinds[other] === key);
+    if (conflict) {
+        // Try default key
+        key = defaultKey;
+        conflict = Object.keys(gameKeybinds).find(other => gameKeybinds[other] === key);
+        if (conflict) {
+            // Find any free key
+            for (let k = 1; k <= 255; k++) {
+                if (!Object.keys(gameKeybinds).some(other => gameKeybinds[other] === k)) {
+                    key = k;
+                    break;
+                }
+            }
+        }
+    }
+
+    gameKeybinds[id] = key;
+    gameKeybindHandlers[id] = { onDown, onUp };
+
+    if (onDown) mp.keys.bind(key, false, onDown);
+    if (onUp) mp.keys.bind(key, true, onUp);
+}
+
+function setGameKeybind(id, newKey) {
+    const key = Number(newKey);
+    const handlers = gameKeybindHandlers[id];
+
+    if (!handlers || !Number.isInteger(key) || key < 1 || key > 255) return false;
+
+    const conflict = Object.keys(gameKeybinds).find(other =>
+        other !== id && gameKeybinds[other] === key
+    );
+
+    if (conflict) {
+        mp.events.call('client:menuNotify', 'error', 'РљР»Р°РІРёС€Р° СѓР¶Рµ РЅР°Р·РЅР°С‡РµРЅР°');
+        return false;
+    }
+
+    const oldKey = gameKeybinds[id];
+
+    if (handlers.onDown) mp.keys.unbind(oldKey, false, handlers.onDown);
+    if (handlers.onUp) mp.keys.unbind(oldKey, true, handlers.onUp);
+
+    gameKeybinds[id] = key;
+    savedKeybinds[id] = key;
+
+    if (handlers.onDown) mp.keys.bind(key, false, handlers.onDown);
+    if (handlers.onUp) mp.keys.bind(key, true, handlers.onUp);
+
+    mp.storage.flush();
+    return true;
+}
+
+function getGameKeybinds() {
+    return JSON.stringify(gameKeybinds);
+}
+// --- CLIENT-SIDE KEYBIND CAPTURE ---
+let keybindCaptureId = null;
+const keybindCaptureHandlers = {};
+
+function stopClientKeybindCapture() {
+    Object.keys(keybindCaptureHandlers).forEach(code => {
+        mp.keys.unbind(Number(code), false, keybindCaptureHandlers[code]);
+        delete keybindCaptureHandlers[code];
+    });
+    keybindCaptureId = null;
+}
+
+function startClientKeybindCapture(id) {
+    if (typeof id !== 'string' || !gameKeybindHandlers[id]) return;
+
+    stopClientKeybindCapture();
+    keybindCaptureId = id;
+
+    // Keyboard VK codes + Mouse 4 / Mouse 5
+    const codes = [5, 6];
+    for (let code = 8; code <= 255; code++) codes.push(code);
+
+    codes.forEach(code => {
+        const handler = () => {
+            if (!keybindCaptureId) return;
+
+            const targetId = keybindCaptureId;
+            stopClientKeybindCapture();
+
+            if (code === 27) {
+                mp.events.call('client:menuNotify', 'info', 'РР·РјРµРЅРµРЅРёРµ РѕС‚РјРµРЅРµРЅРѕ');
+                if (menuBrowser) menuBrowser.execute('finishKeybindCapture()');
+                return;
+            }
+
+            if (setGameKeybind(targetId, code)) {
+                mp.events.call('client:menuNotify', 'success', 'РљР»Р°РІРёС€Р° СЃРѕС…СЂР°РЅРµРЅР°');
+            }
+
+            if (menuBrowser) {
+                menuBrowser.execute('finishKeybindCapture()');
+                menuBrowser.execute('setKeybinds(' + getGameKeybinds() + ')');
+            }
+        };
+
+        keybindCaptureHandlers[code] = handler;
+        mp.keys.bind(code, false, handler);
+    });
+
+    mp.events.call('client:menuNotify', 'info', 'РќР°Р¶РјРёС‚Рµ РєР»Р°РІРёС€Сѓ РёР»Рё Mouse 4/5. Esc вЂ” РѕС‚РјРµРЅР°');
+}
+// --- END CLIENT-SIDE KEYBIND CAPTURE ---
+// --- РљРћРќР•Р¦ РЎРРЎРўР•РњР« РљР›РђР’РРЁ ---
+// --- PROXIMITY VOICE: PUSH TO TALK ---
+let voiceAuthorized = false;
+let voicePttActive = false;
+let voicePttKey = 0x4E; // N РїРѕ СѓРјРѕР»С‡Р°РЅРёСЋ
+
+registerKeybind('voice', voicePttKey, startProximityVoice, stopProximityVoice);
+// --- HUD DISPLAY MODES: 0 = FULL, 1 = NO HINTS, 2 = HIDDEN ---
+let hudDisplayMode = 0;
+
+function setHudDisplayMode(mode) {
+    hudDisplayMode = mode;
+
+    if (!hudBrowser) return;
+
+    if (mode === 2) {
+        hudBrowser.active = false;
+        return;
+    }
+
+    hudBrowser.active = true;
+
+    const hintsDisplay = mode === 1 ? 'none' : '';
+    hudBrowser.execute(
+        "const hints = document.querySelector('.hints'); if (hints) hints.style.display = '" + hintsDisplay + "';"
+    );
+}
+
+function restoreHudAfterUi() {
+    setHudDisplayMode(hudDisplayMode);
+}
+
+function toggleHudDisplay() {
+    if (isAnyUiOpen()) return;
+    if (!hudBrowser) return;
+
+    setHudDisplayMode((hudDisplayMode + 1) % 3);
+}
+
+registerKeybind('hudToggle', 0x30, null, toggleHudDisplay);
+
+function stopProximityVoice() {
+    if (!voicePttActive) return;
+    voicePttActive = false;
+    mp.voiceChat.muted = true;
+}
+
+function startProximityVoice() {
+    if (!voiceAuthorized || voicePttActive || isAnyUiOpen()) return;
+    if (mp.voiceChat.isAllowed === false) return;
+
+    voicePttActive = true;
+    mp.voiceChat.muted = false;
+}
+
+mp.voiceChat.muted = true;
+
+// keyup=false вЂ” РЅР°Р¶Р°С‚РёРµ, keyup=true вЂ” РѕС‚РїСѓСЃРєР°РЅРёРµ
+
+
+
+mp.events.add('client:authSuccess', () => {
+    voiceAuthorized = true;
+    mp.voiceChat.muted = true;
+});
+
+mp.events.add('client:openAuth', () => {
+    voiceAuthorized = false;
+    stopProximityVoice();
+    mp.voiceChat.muted = true;
+});
+
+mp.events.add('render', () => {
+    if (voicePttActive && isAnyUiOpen()) {
+        stopProximityVoice();
+    }
+});
+
+mp.gui.chat.show(false);
+const customChat = mp.browsers.new('package://cef/chat/index.html');
+customChat.markAsChat();
+
+mp.events.add('cef:chatClosed', () => {
+    chatOpen = false;
+});
+
+function pushHudNotification(type, title, message, duration = 4500) {
+    const item = {
+        type: String(type || 'info'),
+        title: String(title || ''),
+        message: String(message || ''),
+        duration: Math.max(1500, Math.min(Number(duration) || 4500, 10000))
+    };
+
+    if (hudBrowser && hudNotificationsReady) {
+        hudBrowser.execute(`showHudNotification(${JSON.stringify(item.type)}, ${JSON.stringify(item.title)}, ${JSON.stringify(item.message)}, ${item.duration})`);
+    } else {
+        pendingHudNotifications.push(item);
+        if (pendingHudNotifications.length > 20) pendingHudNotifications.shift();
+    }
+}
+
+mp.events.add('client:notify', (type, title, message, duration = 4500) => {
+    pushHudNotification(type, title, message, duration);
+});
+
+mp.events.add('client:menuNotify', (type, message) => {
+    pushHudNotification(type, 'PLITKOKLAD RP', message, 4000);
+});
+
+mp.events.add('cef:hudReady', () => {
+    hudNotificationsReady = true;
+
+    const queued = pendingHudNotifications.splice(0);
+    queued.forEach(item => {
+        pushHudNotification(item.type, item.title, item.message, item.duration);
+    });
+});
+
+// Р С™Р В»Р В°Р Р†Р С‘РЎв‚¬Р В° T (0x54) РІР‚вЂќ РЎвЂЎР В°РЎвЂљ
+registerKeybind('chat', 0x54, null, () => {
+    if (isAnyUiOpen()) return;
+    chatOpen = true;
+    customChat.execute('openChat(true)');
+});
+
+// Р РЋР С”РЎР‚РЎвЂ№Р Р†Р В°Р ВµР С РЎРѓРЎвЂљР В°Р Р…Р Т‘Р В°РЎР‚РЎвЂљР Р…РЎвЂ№Р в„– HUD GTA
+mp.events.add('render', () => {
+    mp.game.ui.hideHudComponentThisFrame(3);
+    mp.game.ui.hideHudComponentThisFrame(4);
+    mp.game.ui.hideHudComponentThisFrame(7);
+    mp.game.ui.hideHudComponentThisFrame(9);
+});
+
+// --- DISABLE GTA DEFAULT WEAPON WHEEL AND HOTKEYS ---
+mp.events.add('render', () => {
+    const weaponControls = [
+        14, 15, 16, 17, 37,
+        157, 158, 159, 160, 161, 162, 163, 164
+    ];
+
+    weaponControls.forEach(control => {
+        mp.game.controls.disableControlAction(0, control, true);
+    });
+});
+// --- END GTA WEAPON WHEEL BLOCK ---
+mp.events.add('playerReady', () => {
+    
+mp.gui.chat.show(false);
+    mp.players.local.freezePosition(true);
+    mp.game.cam.doScreenFadeOut(0);
+    mp.events.callRemote('server:checkAccount');
+});
+
+// --- Р С’Р Р†РЎвЂљР С•РЎР‚Р С‘Р В·Р В°РЎвЂ Р С‘РЎРЏ ---
+mp.events.add('client:openAuth', (mode, savedLogin) => {
+    mp.game.ui.displayRadar(false);
+
+    const center = new mp.Vector3(-75.0, -818.0, 260.0);
+    const radius = 260.0;
+    mp.game.streaming.setFocusPosAndVel(center.x, center.y, center.z, 0, 0, 0);
+
+    authCam = mp.cameras.new('default', new mp.Vector3(center.x + radius, center.y, 300.0), new mp.Vector3(0, 0, 0), 50);
+    authCam.pointAtCoord(center.x, center.y, center.z);
+    authCam.setActive(true);
+    mp.game.cam.renderScriptCams(true, false, 0, true, false);
+
+    camInterval = setInterval(() => {
+        if (!authCam) return;
+        camAngle += 0.002;
+        const x = center.x + Math.cos(camAngle) * radius;
+        const y = center.y + Math.sin(camAngle) * radius;
+        authCam.setCoord(x, y, 295.0);
+        authCam.pointAtCoord(center.x, center.y, center.z);
+    }, 16);
+
+    authBrowser = mp.browsers.new('package://cef/auth/index.html');
+    setTimeout(() => {
+        if (authBrowser) {
+            authBrowser.execute(`initAuth(${JSON.stringify(mode)}, ${JSON.stringify(savedLogin)})`);
+        }
+        mp.gui.cursor.show(true, true);
+        mp.game.cam.doScreenFadeIn(500);
+    }, 500);
+});
+
+mp.events.add('cef:register', (login, email, password) => mp.events.callRemote('server:register', login, email, password));
+mp.events.add('cef:login', (login, password) => mp.events.callRemote('server:login', login, password));
+mp.events.add('client:authError', (msg) => {
+    if (authBrowser) authBrowser.execute(`showError(${JSON.stringify(msg)})`);
+});
+
+mp.events.add('client:authSuccess', () => {
+    if (authBrowser) { authBrowser.destroy(); authBrowser = null; }
+    if (camInterval) { clearInterval(camInterval); camInterval = null; }
+    if (authCam) { authCam.destroy(); authCam = null; }
+
+    mp.game.streaming.clearFocus();
+    mp.game.cam.renderScriptCams(false, true, 1200, true, false);
+    mp.game.ui.displayRadar(true);
+    mp.gui.cursor.show(false, false);
+    mp.gui.chat.show(true);
+    mp.players.local.freezePosition(false);
+
+    hudNotificationsReady = false;
+    hudBrowser = mp.browsers.new('package://cef/hud/index.html');
+});
+
+// --- Р СљР ВµР Р…РЎР‹ РЎРѓР С—Р В°Р Р†Р Р…Р В° ---
+mp.events.add('client:openSpawn', (jsonData) => {
+    if (spawnBrowser) return;
+    spawnBrowser = mp.browsers.new('package://cef/spawn/index.html');
+    mp.gui.cursor.show(true, true);
+    setTimeout(() => {
+        if (spawnBrowser) spawnBrowser.execute(`initSpawn(${jsonData})`);
+    }, 150);
+});
+
+mp.events.add('client:closeSpawn', () => {
+    if (spawnBrowser) {
+        spawnBrowser.destroy();
+        spawnBrowser = null;
+        mp.gui.cursor.show(false, false);
+    }
+});
+
+mp.events.add('cef:selectSpawn', (type) => {
+    mp.events.callRemote('server:selectSpawn', type);
+});
+
+// --- Shop24 (24/7 РјР°РіР°Р·РёРЅ) ---
+mp.events.add('client:openShop24', () => {
+    if (shop24Browser) return;
+    shop24Browser = mp.browsers.new('package://cef/shop24/index.html');
+    mp.gui.cursor.show(true, true);
+    mp.players.local.freezePosition(true);
+});
+
+mp.events.add('cef:closeShop24', () => {
+    if (shop24Browser) {
+        shop24Browser.destroy();
+        shop24Browser = null;
+        mp.gui.cursor.show(false, false);
+        mp.players.local.freezePosition(false);
+    }
+});
+
+mp.events.add('cef:shop24Purchase', (productId, productName, price) => {
+    mp.events.callRemote('server:shop24Purchase', productId, productName, price);
+});
+
+// --- Р вЂ“Р С‘Р Р†Р С•Р Вµ Р С•Р В±Р Р…Р С•Р Р†Р В»Р ВµР Р…Р С‘Р Вµ HUD Р С‘ РЎРѓР С—Р С‘Р Т‘Р С•Р СР ВµРЎвЂљРЎР‚Р В° ---
+setInterval(() => {
+    if (!hudBrowser) return;
+    const p = mp.players.local;
+
+    const hudData = {
+        online: mp.players.length,
+        id: p.remoteId,
+        staticId: p.getVariable('accountId') || 0,
+        cash: p.getVariable('money') || 0,
+        bank: p.getVariable('bank') || 0
+    };
+
+    hudBrowser.execute(`updateHud(${JSON.stringify(hudData)})`);
+    hudBrowser.execute(`updateMicState(${voicePttActive})`);
+
+    const veh = p.vehicle;
+    if (veh) {
+        const speed = Math.round(veh.getSpeed() * 3.6);
+        const rpm = Number(veh.rpm) || 0;
+        const gear = Number(veh.gear) || 0;
+        const engine = veh.getIsEngineRunning();
+        const locked = veh.getDoorLockStatus() === 2;
+        hudBrowser.execute(`updateSpeedo(true, ${speed}, ${rpm}, ${gear}, ${engine}, ${locked})`);
+    } else {
+        hudBrowser.execute(`updateSpeedo(false, 0, 0, 0, false, false)`);
+    }}, 120);
+
+// Р С›РЎвЂљР С”Р В»РЎР‹РЎвЂЎР В°Р ВµР С Р В°Р Р†РЎвЂљР С•Р В·Р В°Р С—РЎС“РЎРѓР С” Р Т‘Р Р†Р С‘Р С–Р В°РЎвЂљР ВµР В»РЎРЏ
+mp.events.add('playerEnterVehicle', () => {
+    mp.players.local.setConfigFlag(429, true);
+});
+
+// B (0x42) РІР‚вЂќ Р Т‘Р Р†Р С‘Р С–Р В°РЎвЂљР ВµР В»РЎРЉ
+registerKeybind('passenger', 0x47, null, enterPassengerVehicle);
+registerKeybind('seatbelt', 0x4A, null, togglePlitSeatbelt);
+registerKeybind('engine', 0x42, () => {
+    if (isAnyUiOpen()) return;
+    const player = mp.players.local;
+    if (!player.vehicle) return;
+    if (player.seat !== 0) return;
+    console.log('[Engine] Keybind triggered, calling server:toggleEngine');
+    mp.events.callRemote('server:toggleEngine');
+}, null);
+
+// L (0x4C) РІР‚вЂќ Р В·Р В°Р СР С”Р С‘
+registerKeybind('lock', 0x4C, null, () => {
+    if (isAnyUiOpen()) return;
+    mp.events.callRemote('server:toggleLock');
+});
+
+// --- Р СљР ВµР Р…РЎР‹ Р С‘Р С–РЎР‚Р С•Р С”Р В° (M РІР‚вЂќ 0x4D) ---
+function toggleMenu() {
+    if (menuBrowser) {
+        menuBrowser.destroy();
+        menuBrowser = null;
+        mp.gui.cursor.show(false, false);
+        return;
+    }
+    if (isAnyUiOpen()) return;
+
+    menuBrowser = mp.browsers.new('package://cef/menu/index.html');
+    mp.gui.cursor.show(true, true);
+    setTimeout(() => mp.events.callRemote('server:getMenuData'), 150);
+}
+
+registerKeybind('menu', 0x4D, null, toggleMenu);
+
+mp.events.add('client:setMenuData', (jsonData) => { if (menuBrowser) menuBrowser.execute(`setMenuData(${jsonData})`); });
+
+mp.events.add('cef:sendReport', (text) => mp.events.callRemote('server:sendReport', text));
+mp.events.add('cef:redeemPromo', (code) => mp.events.callRemote('server:redeemPromo', code));
+mp.events.add('cef:buyShopItem', (key) => mp.events.callRemote('server:buyShopItem', key));
+mp.events.add('cef:playAnim', (id) => mp.events.callRemote('server:playAnim', id));
+mp.events.add('cef:stopAnim', () => mp.events.callRemote('server:stopAnim'));
+mp.events.add('cef:toggleHud', (state) => {
+    if (!hudBrowser) return;
+    if (Boolean(state)) restoreHudAfterUi();
+    else hudBrowser.active = false;
+});
+mp.events.add('cef:toggleRadar', (state) => mp.game.ui.displayRadar(Boolean(state)));
+mp.events.add('cef:closeMenu', () => { if (menuBrowser) toggleMenu(); });
+mp.events.add('cef:startKeybindCapture', (id) => startClientKeybindCapture(id));
+
+mp.events.add('cef:requestKeybinds', () => {
+    if (menuBrowser) menuBrowser.execute('setKeybinds(' + getGameKeybinds() + ')');
+});
+
+mp.events.add('cef:setKeybind', (id, code) => {
+    if (typeof id !== 'string') return;
+    if (setGameKeybind(id, code)) {
+        mp.events.call('client:menuNotify', 'success', 'РљР»Р°РІРёС€Р° СЃРѕС…СЂР°РЅРµРЅР°');
+        if (menuBrowser) menuBrowser.execute('setKeybinds(' + getGameKeybinds() + ')');
+    }
+});
+
+// --- Р ВР Р…Р Р†Р ВµР Р…РЎвЂљР В°РЎР‚РЎРЉ (I РІР‚вЂќ 0x49) РЎРѓ Р В¶Р С‘Р Р†Р С•Р в„– 3D-Р С”Р В°Р СР ВµРЎР‚Р С•Р в„– Р Р…Р В° Р С—Р ВµРЎР‚РЎРѓР С•Р Р…Р В°Р В¶Р В° ---
+let invCam = null;
+
+function createInvCamera() {
+    const p = mp.players.local;
+    if (p.vehicle) return; // Р вЂ™ Р СР В°РЎв‚¬Р С‘Р Р…Р Вµ Р С”Р В°Р СР ВµРЎР‚РЎС“ Р Р…Р Вµ Р В»Р С•Р СР В°Р ВµР С
+
+    const pos = p.position;
+    const rad = (p.getHeading() * Math.PI) / 180;
+    const fx = -Math.sin(rad);
+    const fy = Math.cos(rad);
+
+    // Р С™Р В°Р СР ВµРЎР‚Р В° Р Р† 2.2 Р СР ВµРЎвЂљРЎР‚Р В°РЎвЂ¦ Р С—РЎР‚РЎРЏР СР С• Р С—Р ВµРЎР‚Р ВµР Т‘ Р С—Р ВµРЎР‚РЎРѓР С•Р Р…Р В°Р В¶Р ВµР С
+    const camPos = new mp.Vector3(pos.x + fx * 2.2, pos.y + fy * 2.2, pos.z + 0.35);
+    invCam = mp.cameras.new('default', camPos, new mp.Vector3(0, 0, 0), 45);
+    invCam.pointAtCoord(pos.x, pos.y, pos.z + 0.05);
+    invCam.setActive(true);
+    mp.game.cam.renderScriptCams(true, true, 300, true, false);
+}
+
+function destroyInvCamera() {
+    if (invCam) {
+        mp.game.cam.renderScriptCams(false, true, 300, true, false);
+        invCam.destroy();
+        invCam = null;
+    }
+}
+
+function toggleInventory() {
+    if (invBrowser) {
+        invBrowser.destroy();
+        invBrowser = null;
+        mp.gui.cursor.show(false, false);
+        destroyInvCamera();
+        restoreHudAfterUi();
+        mp.game.ui.displayRadar(true);
+        return;
+    }
+    if (isAnyUiOpen()) return;
+
+    if (hudBrowser) hudBrowser.active = false;
+    mp.game.ui.displayRadar(false);
+    createInvCamera();
+
+    invBrowser = mp.browsers.new('package://cef/inventory/index.html');
+    mp.gui.cursor.show(true, true);
+    setTimeout(() => mp.events.callRemote('server:getInventory'), 150);
+}
+
+registerKeybind('inventory', 0x49, null, toggleInventory);
+mp.events.add('client:setInventory', (jsonList) => { if (invBrowser) invBrowser.execute(`setInventory(${jsonList})`); });
+mp.events.add('cef:useItem', (itemKey) => mp.events.callRemote('server:useItem', itemKey));
+mp.events.add('cef:dropItem', (itemKey) => mp.events.callRemote('server:dropItem', itemKey));
+mp.events.add('cef:transferItem', (itemKey) => mp.events.callRemote('server:transferItem', itemKey));
+mp.events.add('cef:closeInventory', () => { if (invBrowser) toggleInventory(); });
+mp.events.add('client:vehicleKeys:show', (json) => {
+    if (isAnyUiOpen()) return;
+    if (hudBrowser) hudBrowser.active = false;
+    mp.game.ui.displayRadar(false);
+    vehicleKeysBrowser = mp.browsers.new('package://cef/vehiclekeys/index.html');
+    mp.gui.cursor.show(true, true);
+    setTimeout(() => {
+        if (vehicleKeysBrowser) vehicleKeysBrowser.execute('setVehicles(' + json + ')');
+    }, 250);
+});
+mp.events.add('client:vehicleKeys:crafted', () => {
+    if (!vehicleKeysBrowser) return;
+    vehicleKeysBrowser.destroy();
+    vehicleKeysBrowser = null;
+    mp.gui.cursor.show(false, false);
+    restoreHudAfterUi();
+    mp.game.ui.displayRadar(true);
+});
+mp.events.add('cef:vehicleKeys:craft', (id) => mp.events.callRemote('server:vehicleKeys:craft', id));
+mp.events.add('cef:vehicleKeys:close', () => {
+    if (!vehicleKeysBrowser) return;
+    vehicleKeysBrowser.destroy();
+    vehicleKeysBrowser = null;
+    mp.gui.cursor.show(false, false);
+    restoreHudAfterUi();
+    mp.game.ui.displayRadar(true);
+});
+
+// --- Р В Р В°Р В±Р С•РЎвЂљР В° (РЎвЂЎР ВµР С”Р С—Р С•Р С‘Р Р…РЎвЂљРЎвЂ№) ---
+let jobCheckpoint = null;
+let jobBlip = null;
+
+function clearJobMarkers() {
+    if (jobCheckpoint) { jobCheckpoint.destroy(); jobCheckpoint = null; }
+    if (jobBlip) { jobBlip.destroy(); jobBlip = null; }
+}
+
+mp.events.add('client:setJobCheckpoint', (x, y, z) => {
+    clearJobMarkers();
+    const pos = new mp.Vector3(x, y, z);
+    jobCheckpoint = mp.checkpoints.new(1, new mp.Vector3(x, y, z - 1.0), 3.5, {
+        color: [16, 185, 129, 180], visible: true, dimension: 0
+    });
+    jobBlip = mp.blips.new(1, pos, { name: 'Р СћР С•РЎвЂЎР С”Р В° Р Т‘Р С•РЎРѓРЎвЂљР В°Р Р†Р С”Р С‘', color: 2, shortRange: false });
+    jobBlip.setRoute(true);
+});
+
+mp.events.add('client:clearJobCheckpoint', clearJobMarkers);
+mp.events.add('playerEnterCheckpoint', (cp) => {
+    if (cp === jobCheckpoint) mp.events.callRemote('server:jobCheckpointReached');
+});
+
+// --- Р вЂР В°Р Р…Р С” ---
+mp.events.add('client:openBank', () => {
+    if (isAnyUiOpen()) return;
+    bankBrowser = mp.browsers.new('package://cef/bank/index.html');
+    mp.gui.cursor.show(true, true);
+});
+
+mp.events.add('client:updateBank', (jsonStr) => { if (bankBrowser) bankBrowser.execute(`updateBank(${jsonStr})`); });
+
+function closeBank() {
+    if (bankBrowser) { bankBrowser.destroy(); bankBrowser = null; mp.gui.cursor.show(false, false); }
+}
+
+mp.events.add('cef:closeBank', closeBank);
+mp.events.add('cef:bankDeposit', (amt) => mp.events.callRemote('server:bankDeposit', amt));
+mp.events.add('cef:bankWithdraw', (amt) => mp.events.callRemote('server:bankWithdraw', amt));
+mp.events.add('cef:bankTransfer', (id, amt) => mp.events.callRemote('server:bankTransfer', id, amt));
+
+// --- Р СљР В°Р С–Р В°Р В·Р С‘Р Р… Р С•Р Т‘Р ВµР В¶Р Т‘РЎвЂ№ ---
+mp.events.add('client:openClothes', (jsonStr) => {
+    if (isAnyUiOpen()) return;
+    clothesBrowser = mp.browsers.new('package://cef/clothes/index.html');
+    mp.gui.cursor.show(true, true);
+    setTimeout(() => { if (clothesBrowser) clothesBrowser.execute(`initClothes(${jsonStr})`); }, 150);
+});
+
+mp.events.add('client:clothesNotify', (type, text, newMoney) => {
+    if (clothesBrowser) {
+        clothesBrowser.execute(`clothesNotify(${JSON.stringify(type)}, ${JSON.stringify(text)}, ${newMoney === undefined ? 'undefined' : newMoney})`);
+    }
+});
+
+function closeClothes() {
+    if (clothesBrowser) {
+        clothesBrowser.destroy();
+        clothesBrowser = null;
+        mp.gui.cursor.show(false, false);
+        mp.events.callRemote('server:closeClothes');
+    }
+}
+
+mp.events.add('cef:closeClothes', closeClothes);
+mp.events.add('cef:previewClothes', (cat, id) => mp.events.callRemote('server:previewClothes', cat, id));
+mp.events.add('cef:buyClothes', (cat, id) => mp.events.callRemote('server:buyClothes', cat, id));
+
+// --- Р С’Р Р†РЎвЂљР С•РЎРѓР В°Р В»Р С•Р Р… (Plitkoklad AutoShop) ---
+mp.events.add('browserDomReady', (browser) => {
+    if (browser !== autoshopBrowser || pendingAutoshopData === null) return;
+
+    const data = pendingAutoshopData;
+    pendingAutoshopData = null;
+
+    autoshopBrowser.execute(
+        'if (typeof window.onOpenAutoshop === "function") window.onOpenAutoshop(' +
+        JSON.stringify(data) + ');'
+    );
+});
+mp.events.add('client:openAutoshop', (jsonStr) => {
+    if (isAnyUiOpen()) return;
+    pendingAutoshopData = jsonStr;
+    autoshopBrowser = mp.browsers.new('package://cef/autoshop/index.html');
+    mp.gui.cursor.show(true, true);
+
+});
+
+function closeAutoshop() {
+    if (autoshopBrowser) { autoshopBrowser.destroy(); autoshopBrowser = null; mp.gui.cursor.show(false, false); }
+}
+
+mp.events.add('cef:autoshop:closed', closeAutoshop);
+mp.events.add('cef:autoshop:buy', (vehicleIndex, isOrg, colorIndex) => mp.events.callRemote('server:autoshop:buy', vehicleIndex, isOrg ? 2 : 1, colorIndex));
+mp.events.add('cef:autoshop:testDrive', (vehicleIndex) => mp.events.callRemote('server:autoshop:testDrive', vehicleIndex));
+
+// --- Craft Menu ---
+
+// --- Р вЂўР вЂќР ВР СњР С’Р Р‡ Р С”Р В»Р В°Р Р†Р С‘РЎв‚¬Р В° E (0x45) Р Т‘Р В»РЎРЏ Р Р†РЎРѓР ВµРЎвЂ¦ Р СР В°РЎР‚Р С”Р ВµРЎР‚Р С•Р Р† ---
+registerKeybind('interact', 0x45, null, () => {
+    if (isAnyUiOpen()) return;
+    mp.events.callRemote('server:jobInteract');
+    mp.events.callRemote('server:salonInteract');
+    mp.events.callRemote('server:autoshop:open');
+    mp.events.callRemote('server:bankInteract');
+    mp.events.callRemote('server:clothesInteract');
+    mp.events.callRemote('server:vehicleKeys:open');
+});
+
+// --- Р С’Р Т‘Р СР С‘Р Р…РЎРѓР С”Р С‘Р Вµ Р С”Р В»Р С‘Р ВµР Р…РЎвЂљРЎРѓР С”Р С‘Р Вµ Р С•Р В±РЎР‚Р В°Р В±Р С•РЎвЂљРЎвЂЎР С‘Р С”Р С‘ ---
+mp.events.add('client:setFreeze', (state) => {
+    mp.players.local.freezePosition(Boolean(state));
+});
+
+mp.events.add('client:setGodMode', (state) => {
+    mp.players.local.setInvincible(Boolean(state));
+});
+
+// NoClip
+let noClipInterval = null;
+let noClipEnabled = false;
+
+mp.events.add('client:setNoClip', (enabled) => {
+    const p = mp.players.local;
+    noClipEnabled = Boolean(enabled);
+
+    if (noClipInterval) {
+        clearInterval(noClipInterval);
+        noClipInterval = null;
+    }
+
+    if (noClipEnabled) {
+        p.setCollision(false, false);
+        p.freezePosition(false);
+
+        noClipInterval = setInterval(() => {
+            if (!noClipEnabled || !mp.players.local) return;
+
+            const rot = mp.game.cam.getGameplayCamRot(2);
+            const yaw = rot.z * Math.PI / 180;
+            const pitch = rot.x * Math.PI / 180;
+
+            const forward = new mp.Vector3(
+                -Math.sin(yaw) * Math.cos(pitch),
+                Math.cos(yaw) * Math.cos(pitch),
+                Math.sin(pitch)
+            );
+
+            const right = new mp.Vector3(Math.cos(yaw), Math.sin(yaw), 0);
+            let move = new mp.Vector3(0, 0, 0);
+
+            if (mp.game.controls.isControlPressed(0, 32)) {
+                move = new mp.Vector3(move.x + forward.x, move.y + forward.y, move.z + forward.z);
+            }
+            if (mp.game.controls.isControlPressed(0, 33)) {
+                move = new mp.Vector3(move.x - forward.x, move.y - forward.y, move.z - forward.z);
+            }
+            if (mp.game.controls.isControlPressed(0, 35)) {
+                move = new mp.Vector3(move.x + right.x, move.y + right.y, move.z);
+            }
+            if (mp.game.controls.isControlPressed(0, 34)) {
+                move = new mp.Vector3(move.x - right.x, move.y - right.y, move.z);
+            }
+            if (mp.game.controls.isControlPressed(0, 22)) {
+                move = new mp.Vector3(move.x, move.y, move.z + 1);
+            }
+            if (mp.game.controls.isControlPressed(0, 36)) {
+                move = new mp.Vector3(move.x, move.y, move.z - 1);
+            }
+
+            const fast = mp.game.controls.isControlPressed(0, 21);
+            const speed = fast ? 0.8 : 0.25;
+            const pos = p.position;
+
+            p.position = new mp.Vector3(
+                pos.x + move.x * speed,
+                pos.y + move.y * speed,
+                pos.z + move.z * speed
+            );
+            p.setVelocity(0, 0, 0);
+        }, 0);
+    } else {
+        p.setCollision(true, true);
+        p.setVelocity(0, 0, 0);
+    }
+});
+// F2 РІР‚вЂќ NoClip
+savedKeybinds.noclip = 117;
+mp.storage.data.keybinds = savedKeybinds;
+registerKeybind('noclip', 117, null, () => {
+    if (localAdminLevel >= 2) mp.events.callRemote('server:toggleNoClip');
+});
+registerKeybind('pickup', 113, null, () => {
+    if (!isAnyUiOpen()) mp.events.callRemote('server:pickupDroppedItem');
+});
+
+// /tpm РІР‚вЂќ РЎвЂљР ВµР В»Р ВµР С—Р С•РЎР‚РЎвЂљ Р Р…Р В° Р СР ВµРЎвЂљР С”РЎС“
+mp.events.add('client:tpWaypoint', () => {
+    const wp = mp.game.ui.getFirstBlipInfoId(8); // Waypoint blip
+    if (!mp.game.ui.doesBlipExist(wp)) {
+        mp.events.callRemote('client:notify', ['error', 'Р СњР ВµРЎвЂљ Р СР ВµРЎвЂљР С”Р С‘', 'Р Р€РЎРѓРЎвЂљР В°Р Р…Р С•Р Р†Р С‘РЎвЂљР Вµ РЎвЂљР С•РЎвЂЎР С”РЎС“ Р Р…Р В° Р С”Р В°РЎР‚РЎвЂљР Вµ (M).', 4000]);
+        return;
+    }
+    const pos = mp.game.ui.getBlipCoords(wp);
+    const z = mp.game.gameplay.getGroundZFor3dCoord(pos.x, pos.y, 1000.0, 0, false);
+    mp.events.callRemote('server:tpToCoords', pos.x, pos.y, z + 1.0);
+});
+
+require('./weapons/index');
+require('./sgr_client');
+mp.events.add('client:chatMessage', (text) => {
+    if (customChat) {
+        customChat.execute(`chatAPI.push(${JSON.stringify(text)})`);
+    }
+});
+
+let localAdminLevel = 0;
+mp.events.add('client:setAdminLevel', (level) => {
+    localAdminLevel = Number(level) || 0;
+});
+// --- PLITKOKLAD ADMIN PANEL: F4 ---
+function toggleAdminPanel() {
+    if (adminBrowser) {
+        adminBrowser.destroy();
+        adminBrowser = null;
+        mp.gui.cursor.show(false, false);
+        return;
+    }
+    if (localAdminLevel < 1 || isAnyUiOpen()) return;
+    adminBrowser = mp.browsers.new('package://cef/adminpanel/index.html');
+    
+    mp.gui.cursor.show(true, true);
+}
+
+registerKeybind('adminPanel', 0x73, null, toggleAdminPanel);
+
+mp.events.add('client:admin:setPlayers', (playersJson) => {
+    if (!adminBrowser) return;
+    adminBrowser.execute('window.setPlayers(' + JSON.stringify(playersJson) + ');');
+});
+mp.events.add('cef:adminPanel:action', (action, targetId, value, reason) => {
+    if (!adminBrowser || localAdminLevel < 1) return;
+    mp.events.callRemote('server:admin:action', action, targetId, value, reason);
+});
+mp.events.add('client:admin:setReports', (json) => {
+    if (adminBrowser) adminBrowser.execute('window.setReports(' + JSON.stringify(json) + ');');
+});
+mp.events.add('client:admin:setAppeals', (json) => {
+    if (adminBrowser) adminBrowser.execute('window.setAppeals(' + JSON.stringify(json) + ');');
+});
+mp.events.add('client:admin:setPunishments', (json) => {
+    if (adminBrowser) adminBrowser.execute('window.setPunishments(' + JSON.stringify(json) + ');');
+});
+mp.events.add('cef:adminPanel:reportAction', (id, action, response) => {
+    if (adminBrowser && localAdminLevel >= 1)
+        mp.events.callRemote('server:admin:reportAction', id, action, response || '');
+});
+mp.events.add('cef:adminPanel:appealAction', (id, action, response) => {
+    if (adminBrowser && localAdminLevel >= 2)
+        mp.events.callRemote('server:admin:appealAction', id, action, response || '');
+});
+mp.events.add('cef:adminPanel:refresh', () => {
+    if (!adminBrowser || localAdminLevel < 1) return;
+    mp.events.callRemote('server:admin:getPlayers');
+    mp.events.callRemote('server:admin:getReports');
+    mp.events.callRemote('server:admin:getAppeals');
+    mp.events.callRemote('server:admin:getPunishments');
+    mp.events.callRemote('server:admin:getFactions');
+    mp.events.callRemote('server:admin:getStaff');
+});// ================= ADMIN_PANEL_STAGE2_BRIDGES =================
+mp.events.add('client:admin:setFactions',(json)=>{if(adminBrowser)adminBrowser.execute('window.setFactions('+JSON.stringify(json)+');');});
+mp.events.add('client:admin:setVehicles',(json)=>{if(adminBrowser)adminBrowser.execute('window.setVehicles('+JSON.stringify(json)+');');});
+mp.events.add('client:admin:setStaff',(json)=>{if(adminBrowser)adminBrowser.execute('window.setStaff('+JSON.stringify(json)+');');});
+mp.events.add('cef:adminPanel:factionAction',(action,targetId,factionId,rank)=>{if(adminBrowser&&localAdminLevel>=1)mp.events.callRemote('server:admin:factionAction',action,targetId,factionId,rank);});
+mp.events.add('cef:adminPanel:manageRanks', (action, factionId, rankIndex, value) => {
+    if (!adminBrowser || localAdminLevel < 5) return;
+    mp.events.callRemote('server:admin:manageRanks', action, factionId, rankIndex, value || '');
+});
+mp.events.add('cef:adminPanel:vehicleAction',(action,targetId,dbId,model)=>{if(adminBrowser&&localAdminLevel>=2)mp.events.callRemote('server:admin:vehicleAction',action,targetId,dbId,model);});
+mp.events.add('cef:adminPanel:staffLevel',(targetId,level)=>{if(adminBrowser&&localAdminLevel>=5)mp.events.callRemote('server:admin:setStaffLevel',targetId,level);});
+mp.events.add('cef:adminPanel:refreshStage2',(targetId)=>{
+ if(!adminBrowser||localAdminLevel<1)return;
+ mp.events.callRemote('server:admin:getFactions');
+ mp.events.callRemote('server:admin:getStaff');
+    mp.events.callRemote('server:admin:getMap');
+    mp.events.callRemote('server:admin:getEvents');
+    mp.events.callRemote('server:admin:getLogs');
+ if(localAdminLevel>=2&&targetId!==undefined&&targetId!==null)mp.events.callRemote('server:admin:getVehicles',targetId);
+});
+// ================= END ADMIN_PANEL_STAGE2_BRIDGES =================
+// ================= PLITKOKLAD_PANEL_PLAYER_VEHICLE_BRIDGES =================
+mp.events.add('cef:adminPanel:toolAction', (action, targetId, extraJson) => {
+    if (!adminBrowser || localAdminLevel < 1) return;
+    mp.events.callRemote('server:admin:toolAction', action, targetId, extraJson || '{}');
+});
+mp.events.add('cef:adminPanel:demorganAction', (action, targetId, minutes, reason) => {
+    if (!adminBrowser || localAdminLevel < 2) return;
+    mp.events.callRemote('server:admin:demorganAction', action, targetId, minutes || '0', reason || '');
+});
+mp.events.add('cef:adminPanel:vehicleTool', (action, targetId, model) => {
+    if (!adminBrowser || localAdminLevel < 2) return;
+    mp.events.callRemote('server:admin:vehicleTool', action, targetId, model || '');
+});
+// ================= END PLITKOKLAD_PANEL_PLAYER_VEHICLE_BRIDGES =================
+mp.events.add('cef:adminPanel:ready', () => {
+    if (!adminBrowser || localAdminLevel < 1) return;
+    mp.events.callRemote('server:admin:getPlayers');
+    mp.events.callRemote('server:admin:getReports');
+    mp.events.callRemote('server:admin:getAppeals');
+    mp.events.callRemote('server:admin:getPunishments');
+    mp.events.callRemote('server:admin:getFactions');
+    mp.events.callRemote('server:admin:getStaff');
+    mp.events.callRemote('server:admin:getMap');
+
+});
+mp.events.add('cef:adminPanel:close', () => {
+    if (!adminBrowser) return;
+    adminBrowser.destroy();
+    adminBrowser = null;
+    mp.gui.cursor.show(false, false);
+});
+// --- END ADMIN PANEL ---
+
+// ================= ADMIN EXTRA CLIENT BRIDGES =================
+mp.events.add('client:admin:setMap', (json) => {
+    if (adminBrowser) adminBrowser.execute('window.setMap(' + JSON.stringify(json) + ');');
+});
+mp.events.add('client:admin:setEvents', (json) => {
+    if (adminBrowser) adminBrowser.execute('window.setEvents(' + JSON.stringify(json) + ');');
+});
+mp.events.add('client:admin:setLogs', (json) => {
+    if (adminBrowser) adminBrowser.execute('window.setLogs(' + JSON.stringify(json) + ');');
+});
+mp.events.add('cef:adminPanel:mapRefresh', () => {
+    if (adminBrowser && localAdminLevel >= 1) mp.events.callRemote('server:admin:getMap');
+});
+mp.events.add('cef:adminPanel:eventsRefresh', () => {
+    if (adminBrowser && localAdminLevel >= 1) mp.events.callRemote('server:admin:getEvents');
+});
+mp.events.add('cef:adminPanel:logsRefresh', () => {
+    if (adminBrowser && localAdminLevel >= 1) mp.events.callRemote('server:admin:getLogs');
+});
+mp.events.add('cef:adminPanel:mapTeleport', (id) => {
+    if (adminBrowser && localAdminLevel >= 2) mp.events.callRemote('server:admin:mapTeleport', id);
+});
+mp.events.add('cef:adminPanel:eventAction', (action, id, title, description) => {
+    if (adminBrowser && localAdminLevel >= 4)
+        mp.events.callRemote('server:admin:eventAction', action, id, title, description);
+});
+mp.events.add('cef:adminPanel:worldAction', (action, value) => {
+    if (adminBrowser && localAdminLevel >= 4)
+        mp.events.callRemote('server:admin:worldAction', action, value);
+});
+mp.events.add('cef:adminPanel:zoneAction', (action, id, data) => {
+    if (adminBrowser && localAdminLevel >= 4)
+        mp.events.callRemote('server:admin:zoneAction', action, id, data);
+});
+// ================= END ADMIN EXTRA CLIENT BRIDGES =================
+// Close any open intervals on disconnect
+mp.events.add('playerQuit', (player, exitType, reason) => {
+    if (player === mp.players.local) {
+        if (noClipInterval) {
+            clearInterval(noClipInterval);
+            noClipInterval = null;
+        }
+    }
+});
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// --- DEATH CAMERA ---
+let deathCam = null;
+
+function startDeathCamera() {
+    stopDeathCamera();
+
+    const player = mp.players.local;
+    const pos = player.position;
+    const heading = player.getHeading() * Math.PI / 180;
+
+    const camPos = new mp.Vector3(
+        pos.x + Math.sin(heading) * 3.5,
+        pos.y - Math.cos(heading) * 3.5,
+        pos.z + 1.4
+    );
+
+    deathCam = mp.cameras.new('default', camPos, new mp.Vector3(0, 0, 0), 45);
+    deathCam.pointAtCoord(pos.x, pos.y, pos.z + 0.5);
+    deathCam.setActive(true);
+    mp.game.cam.renderScriptCams(true, true, 700, true, false);
+}
+
+function stopDeathCamera() {
+    mp.game.cam.renderScriptCams(false, true, 500, true, false);
+
+    if (deathCam) {
+        deathCam.destroy();
+        deathCam = null;
+    }
+}
+
+// --- DEATH MENU CLIENT BRIDGE ---
+mp.events.add('browserDomReady', (browser) => {
+    if (browser !== deathBrowser || pendingDeathData === null) return;
+
+    const data = pendingDeathData;
+    pendingDeathData = null;
+
+    deathBrowser.execute(
+        'if (typeof initDeath === "function") initDeath(' +
+        JSON.stringify(data) + ');'
+    );
+});
+
+mp.events.add('client:showDeathMenu', (data) => {
+    if (deathBrowser) return;
+
+    pendingDeathData = data || {};
+
+    if (hudBrowser) hudBrowser.active = false;
+
+    mp.game.ui.displayRadar(false);
+    mp.game.graphics.setTimecycleModifier('NG_blackout');
+
+    deathBrowser = mp.browsers.new('package://cef/death/index.html');
+    startDeathCamera();
+    mp.gui.cursor.show(true, true);
+});
+
+mp.events.add('cef:deathWaitMedics', () => {
+    mp.events.callRemote('server:deathWaitMedics');
+});
+
+mp.events.add('cef:deathGiveUp', () => {
+    mp.events.callRemote('server:deathGiveUp');
+});
+
+mp.events.add('client:extendDeathTimer', (seconds) => {
+    if (deathBrowser) {
+        deathBrowser.execute(`extendDeathTimer(${Number(seconds)})`);
+    }
+});
+
+mp.events.add('client:closeDeathMenu', () => {
+    stopDeathCamera();
+
+    pendingDeathData = null;
+    if (deathBrowser) {
+        deathBrowser.destroy();
+        deathBrowser = null;
+    }
+
+    mp.gui.cursor.show(false, false);
+    mp.game.graphics.clearTimecycleModifier();
+
+    restoreHudAfterUi();
+    mp.game.ui.displayRadar(true);
+});
+
+mp.events.add('client:setDeathScreen', (state) => {
+    if (state) {
+        mp.game.graphics.setTimecycleModifier('NG_blackout');
+    } else {
+        mp.game.graphics.clearTimecycleModifier();
+    }
+});
+
+mp.events.add('client:setDeathGps', (x, y, z, playerName) => {
+    mp.game.ui.setNewWaypoint(Number(x), Number(y));
+    mp.gui.chat.push(`!{#ef4444}[EMS] Р’С‹Р·РѕРІ: ${playerName}`);
+});
+
+mp.events.add('playerSpawn', () => {
+    stopDeathCamera();
+
+    pendingDeathData = null;
+    if (deathBrowser) {
+        deathBrowser.destroy();
+        deathBrowser = null;
+    }
+
+    mp.gui.cursor.show(false, false);
+    mp.game.graphics.clearTimecycleModifier();
+
+    restoreHudAfterUi();
+    mp.game.ui.displayRadar(true);
+});
+
+
+
+
+
+// ================= PLITKOKLAD_GREEN_ZONE_DAMAGE_BLOCK =================
+mp.events.add('incomingDamage', (sourceEntity, sourcePlayer, targetEntity, weapon, boneIndex, damage) => {
+    try {
+        const local = mp.players.local;
+
+        if (targetEntity === local && local.getVariable('inGreenZone') === true) {
+            return true;
+        }
+
+        if (
+            sourcePlayer &&
+            typeof sourcePlayer.getVariable === 'function' &&
+            sourcePlayer.getVariable('inGreenZone') === true
+        ) {
+            return true;
+        }
+    } catch (e) {}
+});
+// ================= END GREEN_ZONE_INCOMING_DAMAGE =================
+
+let lastGreenZoneHudState = null;
+
+mp.events.add('render', () => {
+    try {
+        const local = mp.players.local;
+        if (!local || !hudBrowser) return;
+
+        const active = local.getVariable('inGreenZone') === true;
+
+        if (active !== lastGreenZoneHudState) {
+            lastGreenZoneHudState = active;
+            hudBrowser.execute('updateGreenZone(' + (active ? 'true' : 'false') + ');');
+        }
+    } catch (e) {}
+});
+
+// РњРѕСЃРєРѕРІСЃРєРёРµ С‡Р°СЃС‹ HUD: РІСЂРµРјСЏ РїРѕСЃС‚СѓРїР°РµС‚ СЃ СЃРµСЂРІРµСЂР°.
+mp.events.add('client:syncMoscowClock', (time, date) => {
+    if (!hudBrowser) return;
+    const safeTime = JSON.stringify(String(time || ''));
+    const safeDate = JSON.stringify(String(date || ''));
+    hudBrowser.execute(`updateMoscowClock(${safeTime}, ${safeDate});`);
+});
+
+// ================= PLITKOKLAD_FLAT_GREEN_MARKERS =================
+const plitkokladFlatMarkers = [
+    { x: -56.8, y: -1096.6, z: 25.42, size: 1.5 },
+    { x: 149.9, y: -1040.5, z: 28.32, size: 1.3 },
+    { x: -1032.0, y: -2734.5, z: 19.12, size: 1.3 },
+    { x: 33.2, y: -1348.2, z: 28.52, size: 1.3 },
+    { x: 75.4, y: -1392.9, z: 28.32, size: 1.4 },
+    { x: 25.7, y: -1347.3, z: 28.52, size: 1.5 },
+    { x: -1026.5, y: -2733.5, z: 19.12, size: 1.5 },
+    { x: -45.5, y: -1104.2, z: 25.42, size: 1.2 }
+];
+
+mp.events.add('render', () => {
+    const local = mp.players.local;
+    if (!local || local.dimension !== 0) return;
+
+    for (const point of plitkokladFlatMarkers) {
+        mp.game.graphics.drawMarker(
+            1,
+            point.x, point.y, point.z,
+            0, 0, 0,
+            0, 0, 0,
+            point.size, point.size, 0.035,
+            34, 197, 94, 190,
+            false, false, 2, false,
+            null, null, false
+        );
+    }
+});
+// ================= END PLITKOKLAD_FLAT_GREEN_MARKERS =================
+
+
+// PLITKOKLAD RP вЂ” disable GTA radio and native carjacking
+mp.events.add('render', () => {
+    mp.game.audio.setFrontendRadioActive(false);
+    mp.game.audio.setUserRadioControlEnabled(false);
+
+    // РЁС‚Р°С‚РЅР°СЏ РїРѕСЃР°РґРєР° Рё РІС‹С…РѕРґ РЅР° F СЂР°Р·СЂРµС€РµРЅС‹.
+
+    if (mp.players.local.vehicle) {
+        [81, 82, 83, 84, 85].forEach(control => {
+            mp.game.controls.disableControlAction(0, control, true);
+        });
+
+        mp.game.audio.setFrontendRadioActive(false);
+    }
+});
+
+// PLITKOKLAD RP вЂ” FULL VEHICLE PROTECTION
+mp.events.add('playerEnterVehicle', (vehicle, seat) => {
+    const player = mp.players.local;
+
+    player.setCanSmashGlass(false, false);
+    player.setConfigFlag(184, true);
+
+    if (vehicle && vehicle.handle) {
+        mp.game.audio.setVehRadioStation(vehicle.handle, 'OFF');
+    }
+
+    // РќРѕРІС‹Р№ Р°РІС‚РѕРјРѕР±РёР»СЊ вЂ” СЂРµРјРµРЅСЊ РѕС‚СЃС‚С‘РіРЅСѓС‚.
+    plitSeatbeltEnabled = false;
+    player.setConfigFlag(32, true);
+    player.setConfigFlag(26, false);
+    player.setCanBeDraggedOut(true);
+    player.setCanBeKnockedOffVehicle(0);
+});
+
+mp.events.add('playerLeaveVehicle', () => {
+    const player = mp.players.local;
+
+    plitSeatbeltEnabled = false;
+    player.setConfigFlag(32, true);
+    player.setConfigFlag(26, false);
+    player.setCanBeDraggedOut(true);
+    player.setCanBeKnockedOffVehicle(0);
+});
+
+========== FILE: client_packages\cef\menu\js\main.js ==========
+
+(() => {
+    const groups = [
+        { title: "ПЕРСОНАЖ", items: [
+            ["profile","◉","Профиль"],["appearance","◈","Внешний вид"],
+            ["achievements","✧","Достижения"],["badges","◇","Мои значки"],
+            ["licenses","▣","Лицензии"],["factions","⚑","Фракции"]
+        ]},
+        { title: "ИГРОВОЙ ПРОЦЕСС", items: [
+            ["game","⌘","Игра и звук"],["speedometer","◴","Спидометр"],
+            ["punishments","▤","История наказаний"],["quests","⚑","Квесты"],
+            ["cases","▣","Кейсы"],["ratings","▥","Рейтинг"]
+        ]},
+        { title: "ИНТЕРФЕЙС", items: [
+            ["settings","⚙","Настройки"],["controls","⌨","Управление"],
+            ["notifications","◉","Уведомления"],["chat","▤","Чат"],
+            ["playerlabels","♙","Над игроками"],["vehiclenames","▰","Названия машин"]
+        ]},
+        { title: "МАГАЗИН И НАГРАДЫ", items: [
+            ["topup","＋","Пополнить счёт"],["promocodes","％","Промокоды"],
+            ["rewards","✦","Награды"],["warehouse","▣","Склад призов"],
+            ["starter","▧","Стартовые наборы"],["dpitems","◆","Товары за DP"]
+        ]},
+        { title: "ИНФОРМАЦИЯ", items: [
+            ["updates","◷","Обновления сервера"],["support","✉","Поддержка"],
+            ["help","?","Помощь"],["faq","≡","Частые вопросы"]
+        ]}
+    ];
+
+    const pages = {
+        profile: ["Профиль","Информация о персонаже и игровом аккаунте","АККАУНТ",[
+            ["♙","Персонаж","Ваш игровой профиль и основная информация","Аккаунт"],
+            ["＄","Денежные средства","Наличные и банковский счёт","Баланс"],
+            ["▰","Транспорт","Ваш личный и служебный транспорт","Гараж"],
+            ["⌂","Недвижимость","Приобретённая недвижимость и имущество","Имущество"]
+        ]],
+        appearance: ["Внешний вид","Персонализация отображения игрового интерфейса","ПЕРСОНАЛИЗАЦИЯ",[
+            ["◉","Персонаж","Настройки отображения персонажа","Настроить"],
+            ["▣","Окружение","Визуальные элементы игрового мира","Настроить"],
+            ["◇","Индикаторы","Внешний вид игровых индикаторов","Настроить"]
+        ]],
+        achievements: ["Достижения","Ваш прогресс и полученные достижения","ПРОГРЕСС",[
+            ["✧","Общие достижения","Достижения за игровую активность","0 / 100"],
+            ["⚑","Работа","Достижения за выполнение работ","0 / 25"],
+            ["♜","Активность","Награды за проведённое в игре время","0 / 20"]
+        ]],
+        badges: ["Мои значки","Коллекция значков вашего персонажа","КОЛЛЕКЦИЯ",[
+            ["◇","Значки персонажа","Здесь будут отображаться ваши значки","0 значков"]
+        ]],
+        licenses: ["Лицензии","Документы и разрешения персонажа","ДОКУМЕНТЫ",[
+            ["▰","Водительские права","Категории водительских удостоверений","Проверить"],
+            ["▣","Лицензия на оружие","Разрешение на владение оружием","Проверить"],
+            ["✈","Пилотная лицензия","Разрешение на управление воздушным транспортом","Проверить"]
+        ]],
+        factions: ["Фракции","Информация о вашей организации","ОРГАНИЗАЦИИ",[
+            ["⚑","Государственные","Государственные организации","Подробнее"],
+            ["♜","Криминальные","Криминальные организации","Подробнее"],
+            ["◇","Другие организации","Остальные объединения игроков","Подробнее"]
+        ]],
+        game: ["Игра и звук","Параметры игрового процесса и аудио","НАСТРОЙКИ ИГРЫ",[
+            ["♫","Звук","Громкость и аудиопараметры","Настроить"],
+            ["◉","Игровой процесс","Параметры взаимодействия с миром","Настроить"],
+            ["▣","Интерфейс","Настройки отображения элементов игры","Настроить"]
+        ]],
+        speedometer: ["Спидометр","Варианты отображения автомобильного интерфейса","ВИД СПИДОМЕТРА",[
+            ["◴","Стандартный","Компактный вариант спидометра","Выбрать"],
+            ["◉","Современный","Расширенный вариант отображения","Выбрать"],
+            ["▰","Минималистичный","Минимум элементов на экране","Выбрать"]
+        ]],
+        punishments: ["История наказаний","Информация о применённых к вам наказаниях","ИСТОРИЯ",[
+            ["▤","Наказания","Здесь отображается история наказаний аккаунта","История"]
+        ]],
+        quests: ["Квесты","Задания и испытания Plitkoklad RP","ЗАДАНИЯ",[
+            ["⚑","Ежедневные задания","Выполняйте задания и получайте награды","Открыть"],
+            ["✧","Еженедельные задания","Особые испытания на неделю","Открыть"],
+            ["◇","Цепочка заданий","Продвигайтесь по этапам заданий","Открыть"]
+        ]],
+        cases: ["Кейсы","Коллекция игровых кейсов","КОЛЛЕКЦИЯ",[
+            ["▣","Обычный кейс","Содержимое кейса и возможные награды","Открыть"],
+            ["◆","Редкий кейс","Особые предметы и награды","Открыть"]
+        ]],
+        ratings: ["Рейтинг","Игровые рейтинги и таблицы лидеров","ЛИДЕРЫ",[
+            ["♛","Игроки","Рейтинг игроков сервера","Открыть"],
+            ["⚑","Организации","Рейтинг организаций","Открыть"],
+            ["＄","Состояние","Рейтинг по игровому капиталу","Открыть"]
+        ]],
+        settings: ["Настройки","Персональные настройки интерфейса","ПАРАМЕТРЫ",[
+            ["◉","HUD","Настройки игрового HUD","Настроить"],
+            ["▣","Радар","Отображение мини-карты","Настроить"],
+            ["⌘","Интерфейс","Общие настройки меню и интерфейса","Настроить"]
+        ]],
+        controls: ["Управление","Настройка клавиш и игровых действий","КЛАВИШИ",[
+            ["⌨","Управление персонажем","Назначение игровых клавиш","Настроить"],
+            ["🎙","Голосовой чат","Клавиша активации микрофона","Настроить"],
+            ["▣","Меню и интерфейс","Горячие клавиши интерфейса","Настроить"]
+        ]],
+        notifications: ["Уведомления","Настройки игровых уведомлений","ОПОВЕЩЕНИЯ",[
+            ["◉","Системные уведомления","Уведомления сервера и системы","Настроить"],
+            ["✉","Сообщения","Уведомления о сообщениях","Настроить"]
+        ]],
+        chat: ["Чат","Настройки отображения игрового чата","ОФОРМЛЕНИЕ ЧАТА",[
+            ["▤","Внешний вид","Настройки оформления чата","Настроить"],
+            ["◷","История","Параметры истории сообщений","Настроить"]
+        ]],
+        playerlabels: ["Над игроками","Отображение информации над персонажами","ИНДИКАТОРЫ",[
+            ["♙","Имена игроков","Отображение имён над персонажами","Настроить"],
+            ["▣","Дополнительная информация","Дополнительные игровые индикаторы","Настроить"]
+        ]],
+        vehiclenames: ["Названия машин","Отображение названий транспорта","ТРАНСПОРТ",[
+            ["▰","Названия моделей","Настройки названий автомобилей","Настроить"]
+        ]],
+        topup: ["Пополнить счёт","Раздел пополнения игрового счёта","ПЛАТЕЖИ",[
+            ["＋","Пополнение","Информация о пополнении счёта","Открыть"]
+        ]],
+        promocodes: ["Промокоды","Активация специальных кодов","БОНУСЫ",[
+            ["％","Ввести промокод","Введите код, чтобы получить бонус","Ввести код"]
+        ]],
+        rewards: ["Награды","Полученные и доступные награды","НАГРАДЫ",[
+            ["✦","Игровые награды","Награды за активность на сервере","Посмотреть"]
+        ]],
+        warehouse: ["Склад призов","Ваши доступные призы и предметы","СКЛАД",[
+            ["▣","Мои призы","Предметы, ожидающие получения","Открыть"]
+        ]],
+        starter: ["Стартовые наборы","Специальные предложения для игроков","НАБОРЫ",[
+            ["▧","Стартовый набор","Состав и содержимое набора","Подробнее"]
+        ]],
+        dpitems: ["Товары за DP","Каталог товаров за донат-поинты","МАГАЗИН",[
+            ["◆","Каталог товаров","Предметы и специальные предложения","Открыть"]
+        ]],
+        updates: ["Обновления сервера","Новости и изменения Plitkoklad RP","НОВОСТИ",[
+            ["◷","Последние обновления","История обновлений проекта","Читать"]
+        ]],
+        support: ["Поддержка","Связь с администрацией проекта","ОБРАТНАЯ СВЯЗЬ",[
+            ["✉","Обращение","Отправка обращения администрации","Открыть"],
+            ["?","Помощь","Ответы на основные вопросы","Открыть"]
+        ]],
+        help: ["Помощь","Полезная информация для игроков","ИНФОРМАЦИЯ",[
+            ["?","Руководство игрока","Основные возможности сервера","Открыть"]
+        ]],
+        faq: ["Частые вопросы","Ответы на популярные вопросы игроков","FAQ",[
+            ["≡","Общие вопросы","Ответы на вопросы о сервере","Открыть"],
+            ["⌘","Игровые вопросы","Ответы по игровым системам","Открыть"]
+        ]]
+    };
+
+    let currentPage = "profile";
+let selectedQuestIndex = 0;
+    let menuData = {};
+    let keybinds = {};
+
+    const app = document.getElementById("app");
+
+    function esc(value) {
+        return String(value ?? "").replace(/[&<>"']/g, c => ({
+            "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+        }[c]));
+    }
+
+    let expandedGroup = "character";
+
+    function render() {
+    const sections = [
+        {id:"notifications", icon:"◉", title:"Уведомления", items:[
+            ["notifications","Уведомления"]
+        ]},
+        {id:"character", icon:"♙", title:"Персонаж", items:[
+            ["profile","Обзор"],
+            ["property","Имущество"],
+            ["workskills","Работы и навыки"],
+            ["history","История операций"],
+            ["questline","Квестовая линия"],
+        ]},
+        {id:"progress", icon:"◈", title:"Прогресс", items:[
+            ["quests","Задания"],
+            ["achievements","Достижения"],
+            ["ratings","Рейтинг"],
+            ["punishments","История наказаний"]
+        ]},
+        {id:"store", icon:"▣", title:"Магазин", items:[
+            ["topup","Пополнить счёт"],
+            ["starter","Стартовые наборы"],
+            ["dpitems","Товары за DP"],
+            ["cases","Кейсы"],
+            ["warehouse","Склад призов"],
+            ["rewards","Награды"],
+            ["promocodes","Промокоды"]
+        ]},
+        {id:"settings", icon:"⚙", title:"Настройки", items:[
+            ["settings","Интерфейс"],
+            ["game","Игра и звук"],
+            ["controls","Управление"],
+            ["speedometer","Спидометр"],
+            ["appearance","Внешний вид"],
+            ["chat","Чат"],
+            ["playerlabels","Над игроками"],
+            ["vehiclenames","Названия машин"]
+        ]},
+        {id:"support", icon:"✉", title:"Поддержка", items:[
+            ["updates","Обновления сервера"],
+            ["support","Обращение"],
+            ["help","Помощь"],
+            ["faq","Частые вопросы"]
+        ]},
+        {id:"account", icon:"▣", title:"Аккаунт", items:[
+            ["account","Мой аккаунт"]
+        ]}
+    ];
+
+    const data = menuData || {};
+    const pageInfo = pages[currentPage] || [
+        currentPage === "account" ? "Аккаунт" : "Раздел",
+        "Информация и настройки персонажа",
+        "PLITKOKLAD RP", []
+    ];
+
+    const section = sections.find(s => s.items.some(i => i[0] === currentPage));
+    // Категория остаётся закрытой после повторного нажатия.
+
+    const escHtml = value => esc(String(value ?? ""));
+    const money = value => Number(value || 0).toLocaleString("ru-RU");
+
+    const panel = (title, body, extra = "") => `
+        <section class="rf-panel ${extra}">
+            <div class="rf-panel-title">${title}</div>
+            ${body}
+        </section>`;
+
+    const empty = (message) => `<div class="rf-empty">${message}</div>`;
+
+    const toggle = (title, description, key, value = false) => `
+        <div class="rf-setting-row">
+            <div class="rf-setting-info">
+                <b>${title}</b><small>${description}</small>
+            </div>
+            <button class="rf-switch ${value ? "on" : ""}" data-toggle="${key}">
+                <span></span>
+            </button>
+        </div>`;
+
+    const rows = (items) => items.map(item => `
+        <div class="rf-data-row">
+            <span>${escHtml(item.label)}</span>
+            <b>${escHtml(item.value ?? "—")}</b>
+        </div>`).join("");
+
+    const action = (label, key, cls = "") =>
+        `<button class="rf-button ${cls}" data-action="${key}">${label}</button>`;
+
+    const list = (items, emptyText) => {
+        if (!Array.isArray(items) || !items.length) return empty(emptyText);
+        return items.map((item, index) => `
+            <button class="rf-list-item" data-index="${index}" data-list-select>
+                <span class="rf-list-number">${String(index + 1).padStart(2,"0")}</span>
+                <span class="rf-list-info">
+                    <b>${escHtml(item.title || item.name || "Элемент")}</b>
+                    <small>${escHtml(item.description || item.status || "")}</small>
+                </span>
+                <span class="rf-list-value">${escHtml(item.reward || item.progress || "")}</span>
+            </button>`).join("");
+    };
+
+    const speedNames = ["Минимал","Спорт","Цифровой","Спорт · Стрелка","Спорт · Полукруг","Спорт · Двойной"];
+
+    const speedPreview = (style, compact = false) => {
+        const s = Math.max(1, Math.min(6, Number(style) || 1));
+        let face = "";
+
+        if (s === 1) {
+            face = `<div class="pk-speed-minimal"><b>097</b><small>КМ/Ч</small><i></i></div>`;
+        } else if (s === 2) {
+            face = `<div class="pk-speed-sport"><div class="pk-arc"></div><b>108</b><small>КМ/Ч</small><em>4</em><span>×1000 ОБ/МИН</span></div>`;
+        } else if (s === 3) {
+            face = `<div class="pk-speed-digital"><div class="pk-digital-bars">${Array.from({length:15},(_,i)=>`<i class="${i<9?"on":""}"></i>`).join("")}</div><b>139</b><small>КМ/Ч</small><em>ПЕРЕДАЧА <strong>5</strong></em><span>ТОПЛИВО ▰▰▰▰▰</span></div>`;
+        } else if (s === 4) {
+            face = `<div class="pk-speed-needle"><div class="pk-dial"><i class="pk-needle"></i><b>127</b><small>КМ/Ч</small><span>×1000 ОБ/МИН</span></div></div>`;
+        } else if (s === 5) {
+            face = `<div class="pk-speed-half"><div class="pk-half-arc"></div><b>108</b><small>КМ/Ч</small><em>4</em><span>×1000 ОБ/МИН</span></div>`;
+        } else {
+            face = `<div class="pk-speed-double"><div class="pk-double-arc"><b>5</b><small>ПЕРЕДАЧА</small></div><strong>149 <small>КМ/Ч</small></strong></div>`;
+        }
+
+        return `<div class="pk-speed-preview ${compact ? "compact" : ""} pk-style-${s}">
+            ${face}
+            <div class="pk-speed-bottom"><span>▣</span><i></i><b>65%</b><span>←　♟　◉　♧　→</span></div>
+        </div>`;
+    };
+    let content = "";
+
+    switch (currentPage) {
+        case "profile":
+            content = `
+                <div class="rf-metric-strip">
+                    <div class="rf-metric"><small>ИГРОВОЙ ID</small><b>${escHtml(data.staticId ?? data.id ?? "—")}</b></div>
+                    <div class="rf-metric"><small>НАЛИЧНЫЕ</small><b>${money(data.money)} $</b></div>
+                    <div class="rf-metric"><small>БАНК</small><b>${money(data.bank)} $</b></div>
+                    <div class="rf-metric"><small>ОРГАНИЗАЦИЯ</small><b>${escHtml(data.faction || "Нет")}</b></div>
+                </div>
+                <div class="rf-columns">
+                    ${panel("ДАННЫЕ ПЕРСОНАЖА", rows([
+                        {label:"Имя",value:data.name},
+                        {label:"Игровой ID",value:data.id},
+                        {label:"Ранг",value:data.rank}
+                    ]))}
+                    ${panel("ЛИЦЕНЗИИ", list(data.licenses,"Информация о лицензиях пока недоступна"))}
+                    ${panel("РАБОТА И НАВЫКИ", list(data.skills,"Данные о навыках пока недоступны"))}
+                    ${panel("ОРГАНИЗАЦИЯ", rows([
+                        {label:"Фракция",value:data.faction},
+                        {label:"Ранг",value:data.rank}
+                    ]))}
+                    ${panel("ТРАНСПОРТ", list(data.vehicles,"Транспорт не найден"))}
+                    ${panel("ИМУЩЕСТВО", list(data.properties,"Имущество не найдено"))}
+                </div>`;
+            break;
+
+        case "property":
+            content = panel("МОЁ ИМУЩЕСТВО", list(data.properties,"У вас пока нет доступного имущества"));
+            break;
+
+        case "workskills":
+            content = panel("РАБОТЫ И НАВЫКИ", list(data.skills,"Информация о работах и навыках пока недоступна"));
+            break;
+
+        case "history":
+            content = panel("ИСТОРИЯ ОПЕРАЦИЙ", list(data.transactions,"История операций пока недоступна"));
+            break;
+
+        case "questline": {
+    const questItems = [
+        {title:"Давай знакомиться!",description:"Нажмите на M, чтобы открыть меню игрока.",tasks:["Нажмите на M, чтобы открыть меню игрока."],reward:"4 500 $",image:1},
+        {title:"Ехать подано!",description:"Взять в аренду автомобиль.",tasks:["Взять в аренду автомобиль."],reward:"4 500 $",image:2},
+        {title:"Деньги-деньги дребеденьги!",description:"Откройте банковский счёт в здании правительства.",tasks:["Откройте банковский счёт в здании правительства."],reward:"4 500 $",image:3},
+        {title:"Пора перекусить!",description:"Купите и съешьте любую еду из магазина 24/7.",tasks:["Купите еду","Съешьте еду"],reward:"4 500 $",image:4},
+        {title:"Чё там по колёсам?",description:"Пришло время присмотреть себе новую машинку, но перед этим необходимо получить права.",tasks:["Получите водительскую категорию B в правительстве","Возьмите автомобиль в тест-драйв"],reward:"4 500 $",image:5},
+        {title:"Опять на мели",description:"Устройтесь на первую подработку и заработайте 6 000 $. Список работ с метками на карте: меню M → Персонаж → Работы и навыки.",tasks:["Устройтесь на первую подработку и заработайте 6 000 $"],reward:"18 000 $",image:6},
+        {title:"Своя машина",description:"Пришло время купить свой первый автомобиль в автосалоне.",tasks:["Купите свой первый автомобиль в автосалоне."],reward:"6 000 $",image:7},
+        {title:"Тачка на прокачку!",description:"Купите один из тюнингов для своей машины.",tasks:["Купите один из тюнингов для своей машины."],reward:"4 500 $",image:8},
+        {title:"Хочу быть на стиле",description:"Загляните в магазин одежды и купите любую вещь для своего персонажа.",tasks:["Купите любую вещь в магазине одежды."],reward:"50 DP",image:9},
+        {title:"Машины тоже любят кушать!",description:"Заправьте своё авто на АЗС — для начала хватит и пробной заправки.",tasks:["Заправьте своё авто на АЗС."],reward:"3 600 $",image:10},
+        {title:"Чисто - и точка!",description:"Помойте свой транспорт на автомойке.",tasks:["Помойте свой транспорт на автомойке."],reward:"4 500 $",image:11},
+        {title:"А в штатах то и умереть дорого",description:"Купите мед. карту любой категории в здании EMS.",tasks:["Купите медицинскую карту любой категории в здании EMS."],reward:"6 600 $",image:12},
+        {title:"Век высоких технологий",description:"Купите планшет в магазине электроники.",tasks:["Купите планшет в магазине электроники."],reward:"Golden VIP на 1 день",image:13},
+        {title:"Большие дяди катаются на больших тачках",description:"Получите права категории C и выполните 5 рейсов на работе дальнобойщика.",tasks:["Получите права категории C","Выполните 5 рейсов"],reward:"30 000 $",image:14},
+        {title:"Казино Рояль",description:"Сыграйте в игровых автоматах 3 раза.",tasks:["Сыграйте в игровых автоматах 3 раза."],reward:"6 900 $",image:15},
+        {title:"У нас тоже есть Авито!",description:"Выложите объявление через Weazel News с помощью приложения News.",tasks:["Выложите объявление через Weazel News с помощью приложения News."],reward:"6 600 $",image:16},
+        {title:"Мама, я трейдер!",description:"Продайте авто другому игроку.",tasks:["Продайте авто другому игроку."],reward:"4 500 $",image:17},
+        {title:"Машина как и девушка, любит уход...",description:"Почините машину на СТО и купите 1 ремкомплект, загляните на автомойку и купите ведро с водой, заедьте на АЗС заправить авто.",tasks:["Почините транспорт","Купите ремкомплект","Помойте авто","Купите ведро с водой","Заправьте авто","Купите канистру с бензином"],reward:"11 400 $",image:18},
+        {title:"Честным путём не проживешь | часть 1",description:"Соберите 100 травы на Сборщике травки.",tasks:["Соберите 100 травы на Сборщике травки."],reward:"9 000 $",image:19},
+        {title:"Честным путём не проживешь | часть 2",description:"Переработайте траву в косяки (на карте «Переработка наркотиков»).",tasks:["Переработайте траву в косяки — 25 штук."],reward:"Golden VIP на 1 день",image:20},
+        {title:"Честным путём не проживешь | часть 3",description:"Сделайте 5 закладок из полученных косяков (работа «Закладчик»).",tasks:["Сделайте 5 закладок из полученных косяков."],reward:"Platinum VIP на 3 дня",image:21}
+    ];
+
+    selectedQuestIndex = Math.max(0, Math.min(questItems.length - 1, selectedQuestIndex));
+    const selectedQuest = questItems[selectedQuestIndex];
+
+    content = `
+        <div class="rf-questline">
+            <div class="rf-questline-head">
+                <div>
+                    <div class="rf-questline-subtitle">ПЕРСОНАЖ · КВЕСТЫ</div>
+                    <h2>Квестовая линия</h2>
+                </div>
+                <div class="rf-questline-count">${questItems.length} квестов</div>
+            </div>
+
+            <div class="rf-questline-layout">
+                <div class="rf-quest-sidebar">
+                    <div class="rf-quest-list">
+                        ${questItems.map((quest,index) => `
+                            <button type="button"
+                                class="rf-quest-entry ${index === selectedQuestIndex ? "active" : ""}"
+                                data-quest-select="${index}">
+                                <span class="rf-quest-entry-number">${String(index+1).padStart(2,"0")}</span>
+                                <span class="rf-quest-entry-text">
+                                    <b>${escHtml(quest.title)}</b>
+                                    <small>Квест ${index+1} из 21</small>
+                                </span>
+                                <span class="rf-quest-entry-arrow">›</span>
+                            </button>
+                        `).join("")}
+                    </div>
+                </div>
+
+                <div class="rf-quest-detail">
+                    <div class="rf-quest-detail-top">
+                        <span>Квест ${selectedQuestIndex+1} из 21</span>
+                        <span class="rf-quest-detail-number">${String(selectedQuestIndex+1).padStart(2,"0")}</span>
+                    </div>
+
+                    <h2>${escHtml(selectedQuest.title)}</h2>
+                    <p class="rf-quest-description">${escHtml(selectedQuest.description)}</p>
+
+                    <div class="rf-quest-objectives">
+                        ${selectedQuest.tasks.map((task,index) => `
+                            <div class="rf-quest-objective">
+                                <span class="rf-quest-objective-icon">${index+1}</span>
+                                <span>${escHtml(task)}</span>
+                            </div>
+                        `).join("")}
+                    </div>
+
+                    <div class="rf-quest-reward">
+                        <span>Награда</span>
+                        <b>${escHtml(selectedQuest.reward)}</b>
+                    </div>
+
+                    <div class="rf-quest-actions">
+                        <button type="button" class="rf-quest-map-button" disabled>Показать на карте</button>
+                        <button type="button" class="rf-quest-track-button" disabled>Отслеживать на экране</button>
+                    </div>
+                    <div class="rf-quest-server-note">Статус выполнения и игровые действия подключаются через серверные данные.</div>
+                </div>
+            </div>
+        </div>`;
+    break;
+}
+case "quests": {
+    content = panel(
+        "ЗАДАНИЯ",
+        list(data.tasks || data.quests, "Список заданий пока не загружен сервером")
+    );
+    break;
+}
+case "achievements":
+            content = `
+                <div class="rf-filter-row">
+                    ${["Все","Общие","Работа","Активность","Коллекция"].map((x,i) =>
+                        `<button class="rf-filter ${i===0?"active":""}" data-filter="${x}">${x}</button>`).join("")}
+                </div>
+                <div class="rf-grid">
+                    ${(Array.isArray(data.achievements) ? data.achievements : []).map(a => `
+                        ${panel(escHtml(a.title || "Достижение"), `
+                            <p>${escHtml(a.description || "")}</p>
+                            <div class="rf-progress"><span style="width:${Math.max(0,Math.min(100,Number(a.percent)||0))}%"></span></div>
+                            <small>${escHtml(a.progress || "")}</small>
+                            <b class="rf-purple">${escHtml(a.reward || "")}</b>`)}`).join("")}
+                </div>
+                ${!data.achievements?.length ? empty("Данные достижений пока не загружены") : ""}`;
+            break;
+case "notifications":
+            content = `
+                <div class="rf-columns">
+                    ${panel("УВЕДОМЛЕНИЯ", `
+                        ${toggle("Игровые события","Системные сообщения","notifyEvents",true)}
+                        ${toggle("Денежные операции","Пополнения и списания","notifyMoney",true)}
+                        ${toggle("Имущество","Транспорт и недвижимость","notifyProperty",true)}
+                        ${toggle("Награды","Получение наград","notifyRewards",true)}
+                        ${toggle("Прогресс","Задания и достижения","notifyProgress",true)}`)}
+                    ${panel("ОБРАЩЕНИЯ И СИСТЕМА", `
+                        ${toggle("Ответы поддержки","Изменения обращений","notifySupport",true)}
+                        ${toggle("Объявления сервера","Важные сообщения","notifyServer",true)}
+                        ${toggle("Звуковые уведомления","Звуки интерфейса","notifySound",true)}`)}
+                </div>`;
+            break;
+
+        case "settings": {
+            const selectedSpeed = Math.max(1, Math.min(6, Number(data.speedometerStyle) || 1));
+            const tab = data.interfaceTab || "screen";
+            const tabs = [
+                ["screen", "Экран"],
+                ["hud", "HUD"],
+                ["chat", "Чат"],
+                ["labels", "Над игроками"],
+                ["reticles", "Мои знаки"]
+            ];
+
+            let tabContent = "";
+            if (tab === "screen") {
+                tabContent = `
+                    <small>ЭКРАН</small>
+                    <div class="pk-interface-row"><b>Масштаб интерфейса</b><strong>100 %</strong></div>
+                    ${toggle("Меньше анимаций", "Плавность интерфейса", "uiAnimations", false)}
+                    ${toggle("Компактный режим", "Уменьшенное отображение элементов", "compactMode", false)}
+                `;
+            } else if (tab === "hud") {
+                tabContent = `
+                    <small>НАСТРОЙКИ HUD</small>
+                    ${toggle("Отображать HUD", "Основные элементы игрового интерфейса", "hudEnabled", true)}
+                    ${toggle("Деньги и банк", "Отображение баланса", "hudMoney", true)}
+                    ${toggle("Мини-карта", "Отображение радара", "hudRadar", true)}
+                    ${toggle("Боеприпасы", "Отображение патронов", "hudAmmo", true)}
+                    ${toggle("Микрофон", "Индикатор голосового чата", "hudMicrophone", true)}
+                    ${toggle("Спидометр", "Отображение скорости автомобиля", "hudSpeedometer", true)}
+                `;
+            } else if (tab === "chat") {
+                tabContent = `
+                    <small>НАСТРОЙКИ ЧАТА</small>
+                    ${toggle("Отображать чат", "Показывать сообщения игроков", "chatEnabled", true)}
+                    ${toggle("Время сообщений", "Показывать время отправки", "chatTimestamp", true)}
+                    ${toggle("Фон чата", "Подложка сообщений", "chatBackground", true)}
+                    ${toggle("Звуковые уведомления", "Звук новых сообщений", "chatSound", false)}
+                `;
+            } else if (tab === "labels") {
+                tabContent = `
+                    <small>ОТОБРАЖЕНИЕ НАД ИГРОКАМИ</small>
+                    ${toggle("Имена игроков", "Отображение никнеймов", "playerNames", true)}
+                    ${toggle("ID игроков", "Отображение ID рядом с именем", "playerIds", true)}
+                    ${toggle("Здоровье", "Полоска здоровья над игроком", "playerHealth", false)}
+                    ${toggle("Организация", "Отображение организации игрока", "playerFaction", false)}
+                    ${toggle("Дистанция", "Расстояние до игрока", "playerDistance", false)}
+                `;
+            } else {
+                const reticles = [
+                    ["cross", "Классический", "＋"],
+                    ["dot", "Точка", "•"],
+                    ["circle", "Круг", "○"],
+                    ["crosshair", "Перекрестие", "╋"],
+                    ["diamond", "Ромб", "◇"],
+                    ["none", "Без знака", "—"]
+                ];
+                const selected = data.selectedReticle || "cross";
+                tabContent = `
+                    <small>ВЫБОР ПРИЦЕЛА</small>
+                    <div class="pk-reticle-grid">
+                        ${reticles.map(r => `
+                            <button type="button"
+                                class="pk-reticle-option ${selected === r[0] ? "selected" : ""}"
+                                data-reticle="${r[0]}">
+                                <span>${r[2]}</span>
+                                <b>${r[1]}</b>
+                            </button>
+                        `).join("")}
+                    </div>
+                `;
+            }
+
+            content = `
+                <div class="pk-interface-page">
+                    <div class="pk-interface-left">
+                        <div class="pk-interface-tabs">
+                            ${tabs.map(t => `
+                                <button type="button"
+                                    data-interface-tab="${t[0]}"
+                                    class="${tab === t[0] ? "active" : ""}">
+                                    ${t[1]}
+                                </button>
+                            `).join("")}
+                        </div>
+                        <div class="pk-interface-settings">
+                            ${tabContent}
+                        </div>
+                        <div class="pk-interface-bottom">
+                            Настройки отображения интерфейса
+                        </div>
+                    </div>
+                    <section class="pk-interface-speed">
+                        <div class="pk-speed-caption">СПИДОМЕТР</div>
+                        ${speedPreview(selectedSpeed, true)}
+                        <div class="pk-speed-choices compact">
+                            ${speedNames.map((name,index) => `
+                                <button type="button"
+                                    class="pk-speed-choice ${selectedSpeed === index + 1 ? "selected" : ""}"
+                                    data-speed="${index + 1}">
+                                    ${name}
+                                </button>
+                            `).join("")}
+                        </div>
+                    </section>
+                </div>`;
+            break;
+        }        case "appearance":
+            content = `
+                <div class="rf-columns">
+                    ${panel("ВНЕШНИЙ ВИД ИНТЕРФЕЙСА", `
+                        ${toggle("Анимации интерфейса","Плавные переходы между элементами","uiAnimations",true)}
+                        ${toggle("Компактный режим","Плотность отображения элементов","compactMode",false)}
+                        ${toggle("Визуальные эффекты","Эффекты интерфейса","uiEffects",true)}
+                    `)}
+                </div>`;
+            break;
+        case "game":
+            content = `
+                <div class="rf-columns">
+                    ${panel("ИГРОВОЙ ПРОЦЕСС", `
+                        ${toggle("Автоматический запуск двигателя","При посадке в транспорт","autoEngine",false)}
+                        ${toggle("Автоматическое закрытие дверей","Для личного транспорта","autoDoors",false)}
+                        ${toggle("Игровые подсказки","Показывать подсказки","gameHints",true)}`)}
+                    ${panel("ЗВУК", `
+                        ${toggle("Игровой звук","Основная громкость","gameSound",true)}
+                        ${toggle("Голосовой чат","Входящий голос","voiceEnabled",true)}
+                        ${toggle("Звуки интерфейса","Клики и уведомления","interfaceSound",true)}`)}
+                </div>`;
+            break;
+
+        case "speedometer": {
+            const selectedSpeed = Math.max(1, Math.min(6, Number(data.speedometerStyle) || 1));
+            content = `
+                <div class="pk-speed-page">
+                    <section class="pk-speed-card">
+                        <div class="pk-speed-caption">СПИДОМЕТР</div>
+                        ${speedPreview(selectedSpeed)}
+                        <div class="pk-speed-choices">
+                            ${speedNames.map((name,index) => `
+                                <button type="button" class="pk-speed-choice ${selectedSpeed===index+1?"selected":""}" data-speed="${index+1}">
+                                    ${name}
+                                </button>`).join("")}
+                        </div>
+                    </section>
+                </div>`;
+            break;
+        }
+        case "controls":
+            content = panel("НАЗНАЧЕНИЕ КЛАВИШ", `
+                ${Object.entries(keybinds || {}).map(([key,value]) => `
+                    <div class="rf-data-row">
+                        <span>${escHtml(key)}</span>
+                        <b>${escHtml(value)}</b>
+                    </div>`).join("") || empty("Назначения клавиш будут доступны через текущую систему управления")}
+            `);
+            break;
+
+        case "chat":
+            content = panel("НАСТРОЙКИ ЧАТА", `
+                ${toggle("Показывать чат","Отображение сообщений","chatVisible",true)}
+                ${toggle("Временные метки","Время отправки сообщений","chatTime",true)}
+                ${toggle("История чата","Сохранять историю","chatHistory",true)}
+            `);
+            break;
+
+        case "playerlabels":
+            content = panel("ОТОБРАЖЕНИЕ ИГРОКОВ", `
+                ${toggle("Имена игроков","Отображать над персонажами","playerNames",true)}
+                ${toggle("ID игроков","Отображать игровые ID","playerIds",true)}
+                ${toggle("Дистанция","Показывать расстояние","playerDistance",false)}
+                ${toggle("Организации","Показывать фракции","playerFactions",false)}
+            `);
+            break;
+
+        case "vehiclenames":
+            content = panel("НАЗВАНИЯ ТРАНСПОРТА", `
+                ${toggle("Название модели","Показывать название машины","vehicleModel",true)}
+                ${toggle("Номер транспорта","Показывать номер","vehiclePlate",true)}
+                ${toggle("Дистанция","Показывать расстояние","vehicleDistance",false)}
+            `);
+            break;
+
+        case "punishments":
+            content = panel("ИСТОРИЯ НАКАЗАНИЙ", list(data.punishments,"История наказаний не загружена"));
+            break;
+
+        case "ratings":
+            content = `
+                <div class="rf-filter-row">
+                    ${["Общий","Игровой","Работы"].map((x,i)=>`<button class="rf-filter ${i===0?"active":""}" data-filter="${x}">${x}</button>`).join("")}
+                </div>
+                ${panel("РЕЙТИНГ ИГРОКОВ",list(data.ratings,"Данные рейтинга пока недоступны"))}`;
+            break;
+
+        case "cases":
+            content = panel("КЕЙСЫ", list(data.cases,"Доступные кейсы пока не загружены"));
+            break;
+
+        case "topup":
+            content = panel("ПОПОЛНЕНИЕ СЧЁТА", `
+                <p>Выберите доступный вариант пополнения.</p>
+                <div class="rf-grid">
+                    ${[100,250,500,1000].map(v=>`<button class="rf-package" data-package="${v}"><b>${v} DP</b><small>Выбрать пакет</small></button>`).join("")}
+                </div>`);
+            break;
+
+        case "promocodes": {
+            const activated = Array.isArray(data.activatedCodes) ? data.activatedCodes : [];
+            const referrals = Array.isArray(data.promoReferrals) ? data.promoReferrals : [];
+            const top = Array.isArray(data.promoTop) ? data.promoTop : [];
+            content = `
+                <div class="pk-promo-page">
+                    <div class="pk-promo-entry">
+                        <input class="rf-input" id="promoInput" placeholder="ПРОМОКОД">
+                        ${action("Активировать","promo-activate","primary")}
+                    </div>
+                    <div class="pk-promo-layout">
+                        <div class="pk-promo-left">
+                            <section class="pk-promo-card">
+                                <div class="pk-promo-card-title"><span>▣</span><b>Ваш промокод</b></div>
+                                <div class="pk-promo-code">
+                                    <strong>${escHtml(data.promoCode || "Не создан")}</strong>
+                                    ${data.promoCode ? `<button type="button" data-action="promo-copy">Скопировать</button>` : ""}
+                                </div>
+                                <div class="pk-promo-info"><small>Пришли по коду</small><b>${escHtml(data.promoInvited ?? "—")} игрока</b></div>
+                                <div class="pk-promo-info"><small>Друг получает</small><b>${escHtml(data.promoFriendReward || "—")}</b></div>
+                                <div class="pk-promo-info"><small>Вы получаете</small><b>${escHtml(data.promoOwnerReward || "—")}</b></div>
+                                <small class="pk-promo-footnote">Данные промокода загружаются с сервера</small>
+                            </section>
+                            <section class="pk-promo-card pk-promo-top">
+                                <div class="pk-promo-card-title"><b>Топ</b><small>${top.length ? `1–${top.length} из ${top.length}` : "—"}</small></div>
+                                ${top.length ? top.map((p,i)=>`
+                                    <div class="pk-promo-top-row">
+                                        <span>${i+1}</span><b>${escHtml(p.name || p.player || "Игрок")}</b>
+                                        <strong>${escHtml(p.activations ?? p.count ?? "—")} активаций</strong>
+                                    </div>`).join("") : empty("Рейтинг промокодов пока не загружен")}
+                            </section>
+                        </div>
+                        <div class="pk-promo-right">
+                            <section class="pk-promo-card pk-promo-table">
+                                <div class="pk-promo-card-title"><b>Активированные коды</b></div>
+                                ${activated.length ? activated.map(p=>`
+                                    <div class="pk-promo-table-row">
+                                        <b>${escHtml(p.code || "—")}</b>
+                                        <span>${escHtml(p.reward || "—")}</span>
+                                        <span>${escHtml(p.date || "—")}</span>
+                                        <strong>${escHtml(p.status || "Получено")}</strong>
+                                    </div>`).join("") : empty("У вас пока нет активированных промокодов")}
+                            </section>
+                            <section class="pk-promo-card pk-promo-table pk-promo-referrals">
+                                <div class="pk-promo-card-title"><b>Пришли по вашему коду</b><small>${referrals.length ? `1–${referrals.length} из ${referrals.length}` : "—"}</small></div>
+                                ${referrals.length ? referrals.map(p=>`
+                                    <div class="pk-promo-table-row">
+                                        <b>${escHtml(p.name || "Игрок")}</b>
+                                        <span></span><span>${escHtml(p.date || "—")}</span>
+                                        <strong>${escHtml(p.status || "—")}</strong>
+                                    </div>`).join("") : empty("Приглашённые игроки пока не отображаются")}
+                            </section>
+                        </div>
+                    </div>
+                    <div id="promoResult"></div>
+                </div>`;
+            break;
+        }
+        case "starter":
+            content = panel("СТАРТОВЫЕ НАБОРЫ", list(data.starterPacks,"Наборы пока не загружены"));
+            break;
+
+        case "dpitems":
+            content = panel("ТОВАРЫ ЗА DP", list(data.dpItems,"Товары пока не загружены"));
+            break;
+
+        case "warehouse":
+            content = panel("СКЛАД ПРИЗОВ", list(data.warehouse,"На складе пока нет призов"));
+            break;
+
+        case "rewards":
+            content = panel("НАГРАДЫ", list(data.rewards,"Доступные награды пока не загружены"));
+            break;
+
+        case "updates":
+            content = panel("ОБНОВЛЕНИЯ СЕРВЕРА", list(data.updates,"Список обновлений пока не загружен"));
+            break;
+
+        case "support":
+            content = panel("НОВОЕ ОБРАЩЕНИЕ", `
+                <input class="rf-input" id="supportSubject" placeholder="Тема обращения">
+                <textarea class="rf-textarea" id="supportMessage" placeholder="Опишите проблему"></textarea>
+                ${action("Отправить обращение","support-send","primary")}
+                <div id="supportResult"></div>`);
+            break;
+
+        case "help":
+            content = `
+                <div class="rf-filter-row">
+                    ${["Работы","Фракции","Лицензии","Вопросы"].map((x,i)=>`<button class="rf-filter ${i===0?"active":""}" data-filter="${x}">${x}</button>`).join("")}
+                </div>
+                ${panel("СПРАВОЧНИК",list(data.help,"Справочная информация пока не загружена"))}`;
+            break;
+
+        case "faq":
+            content = panel("ЧАСТЫЕ ВОПРОСЫ", list(data.faq,"Часто задаваемые вопросы пока не загружены"));
+            break;
+
+        case "account": {
+            const devices = Array.isArray(data.trustedDevices) ? data.trustedDevices : [];
+            const logins = Array.isArray(data.loginHistory) ? data.loginHistory : [];
+            content = `
+                <div class="pk-account-page">
+                    <section class="pk-security-hero">
+                        <div class="pk-security-icon">♧</div>
+                        <div class="pk-security-main">
+                            <small>ЗАЩИТА АККАУНТА · ${data.twoFactorEnabled ? "ВКЛЮЧЕНА" : "ВЫКЛЮЧЕНА"}</small>
+                            <h2>${data.twoFactorEnabled ? "Ваш аккаунт защищён" : "Сейчас хватает одного пароля"}</h2>
+                            <p>Включите вход по коду с устройства или приложения для дополнительной защиты аккаунта.</p>
+                            <button type="button" class="rf-button primary" data-action="account-2fa">${data.twoFactorEnabled ? "Настроить вход по коду" : "Включить вход по коду"}</button>
+                        </div>
+                        <div class="pk-security-stats">
+                            <div><span>♙</span><b>${escHtml(data.backupCodesCount ?? "—")}</b><small>резервных<br>кодов</small></div>
+                            <div><span>▣</span><b>${devices.length}</b><small>доверенные<br>устройства</small></div>
+                            <div class="warning"><span>⚠</span><b>${escHtml(data.failedLogins30d ?? "—")}</b><small>неудачных входов<br>за 30 дней</small></div>
+                        </div>
+                    </section>
+                    <div class="pk-account-columns">
+                        <div class="pk-account-left">
+                            <section class="pk-account-panel pk-devices">
+                                <div class="pk-account-heading"><b>Устройства, которым вы доверяете</b><small>С них код не запрашивается</small></div>
+                                <div class="pk-device-grid">
+                                    ${devices.length ? devices.map(d=>`
+                                        <div class="pk-device-card">
+                                            <span class="pk-device-icon">▣</span>
+                                            <b>${escHtml(d.name || d.device || "Устройство")}</b>
+                                            <small>${escHtml(d.browser || d.platform || "—")}</small>
+                                            <small>${escHtml(d.ip || "IP не указан")}</small>
+                                            <em>${d.current ? "ЭТО УСТРОЙСТВО" : "Доверенное устройство"}</em>
+                                        </div>`).join("") : empty("Доверенные устройства пока не добавлены")}
+                                </div>
+                                <div class="pk-security-notes">
+                                    <div><b>♧ Код никому не сообщайте</b><p>Администрация никогда не спрашивает код и пароль.</p></div>
+                                    <div><b>♙ Потеряли телефон</b><p>Используйте резервные коды для восстановления доступа.</p></div>
+                                    <div><b>⚠ Чужой вход в истории</b><p>Смените пароль и завершите подозрительные сеансы.</p></div>
+                                </div>
+                                <small class="pk-account-muted">Управление доверенными устройствами требует серверной поддержки</small>
+                            </section>
+                            <section class="pk-forum-panel">
+                                <div class="pk-forum-icon">▣</div>
+                                <div><small>ФОРУМ</small><b>${escHtml(data.forumName || data.name || "Не привязан")}</b><small>${data.forumUrl ? escHtml(data.forumUrl) : "Аккаунт форума не привязан"}</small></div>
+                                <span class="pk-forum-status">${data.forumLinked ? "Привязан" : "Не привязан"}</span>
+                                <button type="button" class="rf-button" data-action="forum-link">${data.forumLinked ? "Сменить пароль" : "Привязать форум"}</button>
+                            </section>
+                        </div>
+                        <section class="pk-account-panel pk-login-history">
+                            <div class="pk-account-heading"><b>Входы в аккаунт</b><small>${logins.length ? `1–${logins.length} из ${logins.length}` : "История"}</small></div>
+                            ${logins.length ? logins.map(entry=>`
+                                <div class="pk-login-row">
+                                    <i class="${entry.success === false ? "failed" : ""}"></i>
+                                    <div><b>${escHtml(entry.time || entry.date || "—")}</b><small>${escHtml(entry.device || entry.browser || "Устройство")}</small><small>${escHtml(entry.ip || "IP скрыт")}</small></div>
+                                    <strong class="${entry.success === false ? "failed" : ""}">${escHtml(entry.status || (entry.success === false ? "Вход не удался" : "Вошли"))}</strong>
+                                </div>`).join("") : empty("История входов пока не загружена")}
+                        </section>
+                    </div>
+                </div>`;
+            break;
+        }
+        default:
+            content = panel(escHtml(pageInfo[2] || pageInfo[0]), empty("Раздел готовится к подключению данных"));
+            break;
+    }
+
+    const nav = sections.map(s => {
+        const expanded = expandedGroup === s.id;
+        const active = s.items.some(i => i[0] === currentPage);
+        return `
+            <div class="rf-nav-section ${expanded?"expanded":""}">
+                <button class="rf-nav-parent ${active?"active":""}" data-group="${s.id}">
+                    <span class="rf-nav-icon">${s.icon}</span>
+                    <span>${s.title}</span>
+                    ${s.items.length>1?`<span class="rf-chevron">${expanded?"⌄":"›"}</span>`:""}
+                </button>
+                ${expanded?`
+                    <div class="rf-nav-children">
+                        ${s.items.map(i=>`
+                            <button class="rf-nav-child ${currentPage===i[0]?"active":""}" data-page="${i[0]}">${i[1]}</button>
+                        `).join("")}
+                    </div>`:""}
+            </div>`;
+    }).join("");
+
+    app.innerHTML = `
+        <div class="menu-shell">
+            <aside class="sidebar">
+                <div class="profile">
+                    <div class="avatar" id="avatarLetter">P</div>
+                    <div class="profile-info">
+                        <div class="profile-name" id="sideName">PLITKOKLAD PLAYER</div>
+                        <div class="profile-meta">PLITKOKLAD ROLEPLAY<br>PLAYER ID: <span id="sideId">—</span></div>
+                    </div>
+                </div>
+                <nav class="nav-scroll">${nav}</nav>
+                <div class="nav-footer">
+                    <div class="footer-money-row"><span>▣ Банк</span><strong id="sideBank">$ 0</strong></div>
+                    <div class="footer-money-row"><span>＄ Наличные</span><strong id="sideCash">$ 0</strong></div>
+                    <div class="footer-money-row"><span>◆ Донат</span><strong><span id="sideDp">0</span> DP</strong></div>
+                </div>
+            </aside>
+            <main class="main">
+                <header class="topbar">
+                    <div>
+                        <div class="top-title">${escHtml(pageInfo[0])}</div>
+                        <div class="top-subtitle">${escHtml(section?.title || "PLITKOKLAD RP")}</div>
+                    </div>
+                    <button class="close-btn" id="closeMenu">✕</button>
+                </header>
+                <section class="page-body">
+                    <div class="page-head">
+                        <div>
+                            <div class="page-title">${escHtml(pageInfo[0])}</div>
+                            <div class="page-desc">${escHtml(pageInfo[1])}</div>
+                        </div>
+                        <div class="page-tag">PLITKOKLAD RP</div>
+                    </div>
+                    <div class="rf-content">${content}</div>
+                </section>
+            </main>
+        </div>`;
+
+    app.querySelectorAll("[data-group]").forEach(button => {
+        button.addEventListener("click", () => {
+            const id = button.dataset.group;
+            const selected = sections.find(s => s.id === id);
+            if (!selected) return;
+
+            if (expandedGroup === id) {
+                expandedGroup = "";
+            } else {
+                expandedGroup = id;
+                if (!selected.items.some(i => i[0] === currentPage)) {
+                    currentPage = selected.items[0][0];
+                }
+            }
+            render();
+        });
+    });
+    app.querySelectorAll("[data-page]").forEach(button => {
+        button.addEventListener("click", () => {
+            currentPage = button.dataset.page;
+            render();
+        });
+    });
+    app.querySelectorAll("[data-interface-tab]").forEach(button => {
+        button.addEventListener("click", () => {
+            data.interfaceTab = button.dataset.interfaceTab;
+            render();
+        });
+    });
+
+    app.querySelectorAll("[data-reticle]").forEach(button => {
+        button.addEventListener("click", () => {
+            data.selectedReticle = button.dataset.reticle;
+            data.uiSettings = data.uiSettings || {};
+            data.uiSettings.selectedReticle = data.selectedReticle;
+            render();
+        });
+    });
+    app.querySelectorAll("[data-quest-select]").forEach(button => {
+        button.addEventListener("click", () => {
+            selectedQuestIndex = Number(button.dataset.questSelect) || 0;
+            render();
+        });
+    });
+
+    app.querySelectorAll("[data-toggle]").forEach(button => {
+        button.addEventListener("click", event => {
+            event.preventDefault();
+            event.stopPropagation();
+
+            const key = button.dataset.toggle;
+            data.uiSettings = data.uiSettings || {};
+
+            const nextValue = !button.classList.contains("on");
+            data.uiSettings[key] = nextValue;
+
+            button.classList.toggle("on", nextValue);
+            button.setAttribute("aria-pressed", String(nextValue));
+        });
+    });
+    app.querySelectorAll("[data-speed]").forEach(button => {
+        button.addEventListener("click", () => {
+            data.speedometerStyle = Number(button.dataset.speed);
+            render();
+        });
+    });
+
+    app.querySelectorAll("[data-filter]").forEach(button => {
+        button.addEventListener("click", () => {
+            button.parentElement.querySelectorAll("[data-filter]").forEach(x=>x.classList.remove("active"));
+            button.classList.add("active");
+        });
+    });
+
+    app.querySelectorAll("[data-package]").forEach(button => {
+        button.addEventListener("click", () => {
+            if (window.showNotify) window.showNotify("info","Выбран пакет "+button.dataset.package+" DP");
+        });
+    });
+
+    app.querySelectorAll("[data-action]").forEach(button => {
+        button.addEventListener("click", () => {
+            const key = button.dataset.action;
+            if (key==="promo-copy") {
+                const code = document.querySelector(".pk-promo-code strong")?.textContent?.trim();
+                if (code && navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(code).then(() => {
+                        if (window.showNotify) window.showNotify("success", "Промокод скопирован");
+                    }).catch(() => {
+                        if (window.showNotify) window.showNotify("error", "Не удалось скопировать промокод");
+                    });
+                } else if (code) {
+                    const field = document.createElement("textarea");
+                    field.value = code;
+                    document.body.appendChild(field);
+                    field.select();
+                    try {
+                        document.execCommand("copy");
+                        if (window.showNotify) window.showNotify("success", "Промокод скопирован");
+                    } catch (e) {
+                        if (window.showNotify) window.showNotify("error", "Не удалось скопировать промокод");
+                    }
+                    field.remove();
+                }
+            }
+            if (key==="promo-activate") {
+                const value = document.getElementById("promoInput")?.value?.trim();
+                const result = document.getElementById("promoResult");
+                if (result) result.textContent = value ? "Проверка промокода требует серверного обработчика." : "Введите промокод.";
+            }
+            if (key==="support-send") {
+                const subject = document.getElementById("supportSubject")?.value?.trim();
+                const message = document.getElementById("supportMessage")?.value?.trim();
+                const result = document.getElementById("supportResult");
+                if (result) result.textContent = subject && message
+                    ? "Форма заполнена. Для отправки необходимо подключить серверный обработчик."
+                    : "Заполните тему и описание обращения.";
+            }
+            if (key==="quest-map" || key==="quest-track") {
+                if (window.showNotify) window.showNotify("info","Для этой функции требуется подключение к серверу.");
+            }
+        });
+    });
+
+    const close = document.getElementById("closeMenu");
+    if (close) close.addEventListener("click", () => {
+        if (window.mp && mp.trigger) mp.trigger("cef:closeMenu");
+    });
+
+    applyMenuData();
+}
+    function applyMenuData() {
+        const d = menuData || {};
+        const name = d.name || "PLITKOKLAD PLAYER";
+        const cash = Number(d.money || 0).toLocaleString("ru-RU");
+        const bank = Number(d.bank || 0).toLocaleString("ru-RU");
+        const id = d.staticId ?? d.id ?? "—";
+
+        const set = (id, value) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = value;
+        };
+
+        set("sideName", name);
+        set("avatarLetter", name.charAt(0).toUpperCase() || "P");
+        set("sideId", id);
+        set("sideDp", money(d.dp));
+        set("topMoney", "$ " + cash);
+        set("topBank", "$ " + bank);
+        set("statId", id);
+        set("statAdmin", d.adminLevel || 0);
+        set("statCash", "$ " + cash);
+        set("statBank", "$ " + bank);
+    }
+
+    window.setMenuData = data => {
+        try {
+            menuData = typeof data === "string" ? JSON.parse(data) : (data || {});
+            applyMenuData();
+        } catch (e) {
+            console.error("setMenuData:", e);
+        }
+    };
+
+    // Совместимость с существующими вызовами клиента.
+    window.setKeybinds = data => { keybinds = data || {}; };
+    window.finishKeybindCapture = () => {};
+
+    window.showNotify = (type, message) => console.log("[M MENU]", type, message);
+
+    window.addEventListener("keydown", e => {
+        if (e.key === "Escape" && window.mp && mp.trigger) {
+            mp.trigger("cef:closeMenu");
+        }
+    });
+
+    render();
+})();
+
+
+
+
+========== FILE: client_packages\cef\hud\index.html ==========
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap');
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', sans-serif;
+            color: #fff;
+            user-select: none;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            background: transparent;
+        }
+
+        /* === ПРАВЫЙ ВЕРХ (ЛОГО, БЕЙДЖИ, ОНЛАЙН) === */
+        .top-right {
+            position: fixed;
+            top: 2.2vh;
+            right: 2.6vh;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 0.6vh;
+            text-shadow: 0 0.2vh 0.8vh rgba(0, 0, 0, 0.9);
+        }
+        .brand-row {
+            display: flex;
+            align-items: center;
+            gap: 0.8vh;
+        }
+        .badge-x2 {
+            background: linear-gradient(135deg, #e65b91, #c9477c);
+            color: #03140d;
+            font-size: 1.05vh;
+            font-weight: 800;
+            padding: 0.25vh 0.65vh;
+            border-radius: 0.45vh;
+            text-shadow: none;
+            box-shadow: 0 0 1vh rgba(16, 185, 129, 0.5);
+        }
+        .logo {
+            font-size: 2.5vh;
+            font-weight: 800;
+            letter-spacing: 0.1vh;
+            line-height: 1;
+        }
+        .logo span { color: #e65b91; }
+
+        .meta {
+            display: flex;
+            align-items: center;
+            gap: 0.8vh;
+            font-size: 1.2vh;
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.9);
+        }
+        .srv-tag {
+            background: rgba(255, 255, 255, 0.12);
+            padding: 0.2vh 0.6vh;
+            border-radius: 0.4vh;
+            font-size: 1.05vh;
+            font-weight: 700;
+        }
+        .online-dot {
+            display: inline-block;
+            width: 0.7vh;
+            height: 0.7vh;
+            border-radius: 50%;
+            background: #e65b91;
+            box-shadow: 0 0 0.8vh #e65b91;
+            margin-right: 0.35vh;
+        }
+        .sep { opacity: 0.35; }
+        .muted { color: rgba(255, 255, 255, 0.65); }
+
+        /* === ПОДСКАЗКИ ПО КЛАВИШАМ (СПРАВА ПОД ЛОГО) === */
+        .hints {
+            position: fixed;
+            top: 12vh;
+            right: 2.6vh;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 0.7vh;
+        }
+        .hint-item {
+            display: flex;
+            align-items: center;
+            gap: 0.8vh;
+            font-size: 1.15vh;
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.82);
+            text-shadow: 0 0.15vh 0.6vh rgba(0, 0, 0, 0.9);
+        }
+        .key {
+            min-width: 2.3vh;
+            height: 2.3vh;
+            padding: 0 0.55vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(17, 21, 20, 0.82);
+            border: 1px solid rgba(16, 185, 129, 0.4);
+            border-radius: 0.45vh;
+            font-size: 1.05vh;
+            font-weight: 800;
+            color: #e65b91;
+            text-shadow: none;
+        }
+
+        /* === НИЖНИЙ ЛЕВЫЙ БЛОК (РЯДОМ С МИНИКАРТОЙ) === */
+        .bottom-left {
+            position: fixed;
+            bottom: 2.2vh;
+            left: calc(20vw + 1.5vh);
+            display: flex;
+            flex-direction: column;
+            gap: 0.75vh;
+            text-shadow: 0 0.2vh 0.8vh rgba(0, 0, 0, 0.95);
+        }
+        .top-status {
+            display: flex;
+            align-items: center;
+            gap: 1vh;
+        }
+        .mic-badge {
+            width: 3vh;
+            height: 3vh;
+            border-radius: 0.7vh;
+            background: rgba(17, 21, 20, 0.82);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4vh;
+            text-shadow: none;
+        }
+        .mic-badge.transmitting {
+            background: rgba(16, 185, 129, 0.28);
+            border-color: rgba(16, 185, 129, 0.9);
+            box-shadow: 0 0 1.2vh rgba(16, 185, 129, 0.45);
+            color: #f3a0c1;
+        }
+        .time-line {
+            display: flex;
+            align-items: baseline;
+            gap: 0.7vh;
+        }
+        .time { font-size: 2.1vh; font-weight: 800; }
+        .date { font-size: 1.15vh; font-weight: 600; color: rgba(255, 255, 255, 0.68); }
+
+        .loc-line {
+            border-left: 0.3vh solid #e65b91;
+            padding-left: 1vh;
+        }
+        .zone { font-size: 1.45vh; font-weight: 700; line-height: 1.2; }
+        .street { font-size: 1.15vh; font-weight: 500; color: rgba(255, 255, 255, 0.75); }
+
+        .money-line {
+            display: flex;
+            align-items: baseline;
+            gap: 1.4vh;
+        }
+        .cash { font-size: 1.8vh; font-weight: 800; color: #e65b91; }
+        .bank { font-size: 1.25vh; font-weight: 600; color: rgba(255, 255, 255, 0.78); }
+/* === СПИДОМЕТР === */
+        .speedo {
+            position: fixed;
+            right: 2.8vh;
+            bottom: 2.5vh;
+            width: 25vh;
+            padding: 1.1vh 1.2vh 0.9vh;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            background: linear-gradient(145deg, rgba(13, 18, 24, 0.94), rgba(7, 11, 16, 0.88));
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            border-radius: 1.1vh;
+            box-shadow: 0 0.8vh 2.5vh rgba(0, 0, 0, 0.35);
+            backdrop-filter: blur(1.2vh);
+        }
+        .speedo.active { display: flex; }
+        .gauge-wrap { position: relative; width: 22vh; height: 13.5vh; }
+        svg.gauge { width: 100%; height: 100%; overflow: visible; }
+        .gauge-bg {
+            fill: none;
+            stroke: rgba(255, 255, 255, 0.12);
+            stroke-width: 8;
+            stroke-linecap: round;
+        }
+        .gauge-fill {
+            fill: none;
+            stroke: #e65b91;
+            stroke-width: 8;
+            stroke-linecap: round;
+            stroke-dasharray: 251;
+            stroke-dashoffset: 251;
+            transition: stroke-dashoffset 0.08s linear;
+            filter: drop-shadow(0 0 5px rgba(32, 214, 160, 0.55));
+        }
+        .speed-center {
+            position: absolute;
+            bottom: 0.6vh;
+            left: 0;
+            right: 0;
+            text-align: center;
+            text-shadow: 0 0.2vh 1vh rgba(0, 0, 0, 0.9);
+        }
+        .speed-val {
+            font-size: 5.2vh;
+            font-weight: 800;
+            line-height: 1;
+            letter-spacing: -0.18vh;
+            color: #fff;
+        }
+        .speed-meta {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 1vh;
+            margin-top: 0.45vh;
+            font-size: 1.05vh;
+            font-weight: 700;
+            letter-spacing: 0.12vh;
+            color: rgba(255, 255, 255, 0.55);
+        }
+        .gear { color: #e65b91; font-size: 1.25vh; }
+        .veh-status {
+            display: flex;
+            justify-content: center;
+            gap: 1.2vh;
+            width: 100%;
+            padding-top: 0.75vh;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            font-size: 0.95vh;
+            font-weight: 800;
+            letter-spacing: 0.1vh;
+            color: rgba(255, 255, 255, 0.3);
+        }
+        .veh-status span.on { color: #e65b91; }
+        .veh-status span.warn { color: #f5b942; }
+            /* MAJESTIC-INSPIRED HUD */
+        .top-right {
+            padding: 1.1vh 1.4vh;
+            background: linear-gradient(135deg, rgba(20,20,24,.88), rgba(12,12,16,.76));
+            border: 1px solid rgba(255,255,255,.09);
+            border-radius: .8vh;
+            box-shadow: 0 .5vh 2vh rgba(0,0,0,.22);
+            backdrop-filter: blur(1vh);
+        }
+        .logo {
+            font-size: 2.15vh;
+            letter-spacing: .04vh;
+        }
+        .logo span { color: #e65b91; }
+
+        .hints { gap: .55vh; }
+        .hint-item {
+            padding: .45vh .65vh;
+            background: rgba(15,15,19,.78);
+            border: 1px solid rgba(255,255,255,.07);
+            border-radius: .45vh;
+            font-size: 1.1vh;
+        }
+        .key {
+            background: rgba(230,91,145,.13);
+            border: 1px solid rgba(230,91,145,.32);
+            color: #f0a0bf;
+            border-radius: .35vh;
+        }
+
+        .bottom-left {
+            padding: 0;
+            background: transparent;
+            border: none;
+            border-radius: 0;
+            box-shadow: none;
+            backdrop-filter: none;
+            gap: .65vh;
+        }
+        .mic-badge {
+            width: 3.2vh;
+            height: 3.2vh;
+            flex-shrink: 0;
+            background: rgba(255,255,255,.09);
+            border: 1px solid rgba(255,255,255,.2);
+            border-radius: .65vh;
+            color: #fff;
+            font-size: 1.9vh;
+            text-shadow: 0 0 .8vh rgba(255,255,255,.35);
+        }
+        .mic-badge.transmitting {
+            background: rgba(230,91,145,.2);
+            border-color: rgba(230,91,145,.75);
+            color: #ff8fba;
+            box-shadow: 0 0 1vh rgba(230,91,145,.3);
+            text-shadow: 0 0 .8vh rgba(230,91,145,.6);
+        }
+        .loc-line {
+            border-left: none;
+            padding-left: 0;
+        }
+        .cash { color: #e65b91; }
+        .mic-badge {
+            background: rgba(255,255,255,.06);
+            border-color: rgba(255,255,255,.1);
+            border-radius: .55vh;
+        }
+        .mic-badge.transmitting {
+            background: rgba(230,91,145,.18);
+            border-color: rgba(230,91,145,.7);
+            color: #f3a0c1;
+            box-shadow: 0 0 .8vh rgba(230,91,145,.2);
+        }
+        .loc-line { border-left-color: #e65b91; }
+        .cash { color: #f0a0bf; }
+
+        .speedo {
+            background: linear-gradient(145deg, rgba(20,20,24,.94), rgba(10,10,14,.91));
+            border: 1px solid rgba(255,255,255,.1);
+            border-radius: .8vh;
+            box-shadow: 0 .6vh 2vh rgba(0,0,0,.3);
+        }
+    
+        /* HUD CLARITY UPDATE */
+        .top-right {
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+            backdrop-filter: none !important;
+        }
+
+        .top-right,
+        .top-right *,
+        .bottom-left,
+        .bottom-left * {
+            color: #ffffff;
+            text-shadow: 0 1px 3px rgba(0,0,0,.95), 0 0 5px rgba(0,0,0,.65);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .top-right .logo span,
+        .bottom-left .cash {
+            color: #ff8fba;
+        }
+
+        .mic-badge {
+            width: 3.8vh !important;
+            height: 3.8vh !important;
+            font-size: 2.25vh !important;
+            background: rgba(15,15,19,.35) !important;
+            border: 1px solid rgba(255,255,255,.4) !important;
+            color: #ffffff !important;
+            text-shadow: 0 0 3px #ffffff, 0 1px 3px #000000 !important;
+        }
+
+        .mic-badge.transmitting {
+            background: rgba(230,91,145,.28) !important;
+            border-color: #ff8fba !important;
+            color: #ff9fc4 !important;
+            box-shadow: 0 0 12px rgba(230,91,145,.55) !important;
+        }
+
+        /* HINTS WITHOUT BACKGROUND */
+        .hint-item {
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+            border-radius: 0 !important;
+            padding-left: 0 !important;
+            padding-right: 0 !important;
+            text-shadow: 0 1px 3px rgba(0,0,0,.95), 0 0 5px rgba(0,0,0,.7);
+        }
+
+        .hint-item .key {
+            background: transparent !important;
+            border: 1px solid rgba(255,143,186,.8) !important;
+            box-shadow: none !important;
+            color: #ff9fc4 !important;
+            text-shadow: 0 1px 3px rgba(0,0,0,.95);
+        }
+        .speedo,
+        .speedo.active {
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+        }
+
+        /* === PLITKOKLAD RP: GLOBAL NOTIFICATIONS === */
+        #hud-notifications {
+            position: fixed;
+            left: 50%;
+            bottom: 8.5vh;
+            transform: translateX(-50%);
+            width: min(440px, 90vw);
+            display: flex;
+            flex-direction: column-reverse;
+            align-items: center;
+            gap: 8px;
+            pointer-events: none;
+            z-index: 9999;
+        }
+        .hud-notification {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            width: max-content;
+            max-width: 100%;
+            min-width: 210px;
+            padding: 9px 15px;
+            background: transparent;
+            color: #fff;
+            text-shadow: 0 2px 8px rgba(0,0,0,.95), 0 1px 3px #000;
+            opacity: 0;
+            transform: translateY(12px);
+            animation: hudNotifyIn .25s ease forwards;
+        }
+        .hud-notification::before {
+            content: '';
+            width: 3px;
+            min-width: 3px;
+            height: 30px;
+            border-radius: 4px;
+            background: #e65b91;
+            box-shadow: 0 0 10px rgba(230,91,145,.45);
+        }
+        .hud-notification.success::before { background: #35d49a; box-shadow: 0 0 10px rgba(53,212,154,.4); }
+        .hud-notification.error::before { background: #ff5268; box-shadow: 0 0 10px rgba(255,82,104,.4); }
+        .hud-notification.warning::before { background: #ffbd55; box-shadow: 0 0 10px rgba(255,189,85,.4); }
+        .hud-notification.info::before { background: #e65b91; }
+        .hud-notification-icon {
+            font-size: 19px;
+            font-weight: 800;
+            line-height: 1;
+            width: 20px;
+            text-align: center;
+        }
+        .hud-notification-content {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            min-width: 0;
+        }
+        .hud-notification-title {
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: .8px;
+            color: rgba(255,255,255,.95);
+            text-transform: uppercase;
+        }
+        .hud-notification-message {
+            font-size: 13px;
+            font-weight: 600;
+            line-height: 1.35;
+            color: rgba(255,255,255,.92);
+            overflow-wrap: anywhere;
+        }
+        .hud-notification.removing {
+            animation: hudNotifyOut .22s ease forwards;
+        }
+        @keyframes hudNotifyIn {
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes hudNotifyOut {
+            to { opacity: 0; transform: translateY(8px); }
+        }
+    
+        .green-zone-badge {
+            position: fixed;
+            left: 1.2vw;
+            bottom: 22vh;
+            display: flex;
+            align-items: center;
+            gap: 0.65vh;
+            padding: 0.7vh 1.1vw;
+            border: 1px solid rgba(75, 220, 125, 0.45);
+            border-radius: 0.5vh;
+            background: rgba(12, 45, 27, 0.78);
+            color: #baffcf;
+            font-size: 1.25vh;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            opacity: 0;
+            transform: translateY(0.5vh);
+            transition: opacity 0.2s ease, transform 0.2s ease;
+            pointer-events: none;
+            z-index: 9999;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.9);
+        }
+
+        .green-zone-badge.active {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .green-zone-check {
+            color: #54ff91;
+            font-size: 1.7vh;
+            font-weight: 900;
+        }
+</style>
+</head>
+<body>
+    <!-- Правый верх -->
+    <div class="top-right">
+        <div class="brand-row">
+            
+            <div class="logo">PLITKOKLAD<span> RP</span></div>
+        </div>
+        <div class="meta">
+            <span class="srv-tag">RU #1</span>
+            <span><i class="online-dot"></i><span id="online">1</span>/1000</span>
+            <span class="sep">|</span>
+            <span class="muted">#<span id="sid">1</span></span>
+            <span>[<span id="pid">0</span>]</span>
+        </div>
+    </div>
+
+    <!-- Подсказки по клавишам -->
+    <div class="hints">
+        <div class="hint-item">Меню персонажа <span class="key">M</span></div>
+        <div class="hint-item">Инвентарь <span class="key">I</span></div>
+        <div class="hint-item">Голосовой чат <span class="key">N</span></div>
+        <div class="hint-item">Двигатель <span class="key">B</span></div>
+        <div class="hint-item">Замок авто <span class="key">L</span></div>
+    </div>
+
+    <!-- Нижний левый блок -->
+        <div id="greenZoneBadge" class="green-zone-badge">
+        <span class="green-zone-check">✓</span>
+        <span>ЗЕЛЁНАЯ ЗОНА</span>
+    </div>
+<div class="bottom-left">
+        <div class="top-status">
+            <div class="mic-badge" id="micBadge">🎙️</div>
+            <div class="time-line">
+                <div class="time" id="time">12:00</div>
+                <div class="date" id="date">25.11.2026</div>
+            </div>
+        </div>
+        <div class="loc-line">
+            <div class="zone" id="zone">Los Santos</div>
+            <div class="street" id="street">Vinewood Blvd</div>
+        </div>
+        <div class="money-line">
+            <div class="cash">$ <span id="cash">0</span></div>
+            <div class="bank">BANK $ <span id="bank">0</span></div>
+        </div>
+    </div>
+
+    <!-- Спидометр -->
+    <div class="speedo" id="speedo">
+        <div class="gauge-wrap">
+            <svg class="gauge" viewBox="0 0 200 115">
+                <path class="gauge-bg" d="M 20 100 A 80 80 0 0 1 180 100" />
+                <path class="gauge-fill" id="rpmArc" d="M 20 100 A 80 80 0 0 1 180 100" />
+            </svg>
+            <div class="speed-center">
+                <div class="speed-val" id="speed">0</div>
+                <div class="speed-meta">
+                    <span>KM/H</span>
+                    <span class="gear" id="gear">N</span>
+                </div>
+            </div>
+        </div>
+        <div class="veh-status">
+            <span id="ic-engine">ENG</span>
+            <span id="ic-lock">LOCK</span>
+        </div>
+    </div>
+
+    <div id="hud-notifications"></div>
+
+    <script>
+        const hudNotifyIcons = {
+            success: '✓',
+            ok: '✓',
+            error: '!',
+            warning: '!',
+            info: 'i'
+        };
+
+        function showHudNotification(type, title, message, duration = 4500) {
+            const container = document.getElementById('hud-notifications');
+            if (!container) return;
+
+            type = String(type || 'info').toLowerCase();
+            if (type === 'ok') type = 'success';
+            if (!['success', 'error', 'warning', 'info'].includes(type)) type = 'info';
+
+            const item = document.createElement('div');
+            item.className = 'hud-notification ' + type;
+
+            const icon = document.createElement('div');
+            icon.className = 'hud-notification-icon';
+            icon.textContent = hudNotifyIcons[type];
+
+            const content = document.createElement('div');
+            content.className = 'hud-notification-content';
+
+            const heading = document.createElement('div');
+            heading.className = 'hud-notification-title';
+            heading.textContent = title || 'PLITKOKLAD RP';
+
+            const body = document.createElement('div');
+            body.className = 'hud-notification-message';
+            body.textContent = message || '';
+
+            content.appendChild(heading);
+            content.appendChild(body);
+            item.appendChild(icon);
+            item.appendChild(content);
+            container.appendChild(item);
+
+            while (container.children.length > 5) {
+                container.removeChild(container.firstElementChild);
+            }
+
+            const timeout = Math.max(1500, Math.min(Number(duration) || 4500, 10000));
+            setTimeout(() => {
+                if (!item.parentNode) return;
+                item.classList.add('removing');
+                setTimeout(() => item.remove(), 250);
+            }, timeout);
+        }
+
+        window.addEventListener('load', () => {
+            if (typeof mp !== 'undefined' && mp.trigger) {
+                mp.trigger('cef:hudReady');
+            }
+        });
+        function updateMicState(active) {
+            const mic = document.getElementById('micBadge');
+            if (!mic) return;
+            mic.classList.toggle('transmitting', Boolean(active));
+            mic.title = active ? 'Микрофон включён' : 'Микрофон выключен';
+        }
+        function updateBase(pid, sid, online, cash, bank) {
+            document.getElementById('pid').innerText = pid;
+            document.getElementById('sid').innerText = sid;
+            document.getElementById('online').innerText = online;
+            document.getElementById('cash').innerText = Number(cash).toLocaleString('ru-RU');
+            document.getElementById('bank').innerText = Number(bank).toLocaleString('ru-RU');
+        }
+
+        function updateGreenZone(active) {
+    const badge = document.getElementById('greenZoneBadge');
+    if (!badge) return;
+    badge.classList.toggle('active', Boolean(active));
+}
+function updateHud(data) {
+            if (!data) return;
+
+            updateBase(
+                data.id || 0,
+                data.staticId || 0,
+                data.online || 0,
+                data.cash || 0,
+                data.bank || 0
+            );
+        }
+
+        function updateLocation(zone, street) {
+            document.getElementById('zone').innerText = zone;
+            document.getElementById('street').innerText = street;
+        }
+
+        function updateSpeedo(inVeh, speed, rpm, gear, engineOn, locked) {
+            const el = document.getElementById('speedo');
+            if (!inVeh) return el.classList.remove('active');
+            el.classList.add('active');
+
+            document.getElementById('speed').innerText = speed;
+            document.getElementById('gear').innerText = gear === 0 ? (speed > 0 ? 'R' : 'N') : gear;
+
+            const offset = 251 - (251 * Math.min(1, Math.max(0, rpm)));
+            document.getElementById('rpmArc').style.strokeDashoffset = offset;
+
+            document.getElementById('ic-engine').className = engineOn ? 'on' : '';
+            document.getElementById('ic-lock').className = locked ? 'warn' : '';
+        }
+
+        function updateMoscowClock(time, date) {
+    const timeEl = document.getElementById('time');
+    const dateEl = document.getElementById('date');
+    if (timeEl && time) timeEl.innerText = time;
+    if (dateEl && date) dateEl.innerText = date;
+}
+    </script>
+</body>
+</html>
+
+
+
+
+
+
+
