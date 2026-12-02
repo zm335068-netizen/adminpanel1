@@ -57,7 +57,6 @@ let clothesBrowser = null;
 let spawnBrowser = null;
 let shop24Browser = null;
 let autoshopBrowser = null;
-let pendingAutoshopData = null;
 let deathBrowser = null;
 let pendingDeathData = null;
 let vehicleKeysBrowser = null;
@@ -180,9 +179,45 @@ function startClientKeybindCapture(id) {
     stopClientKeybindCapture();
     keybindCaptureId = id;
 
-    // Keyboard VK codes + Mouse 4 / Mouse 5
-    const codes = [5, 6];
-    for (let code = 8; code <= 255; code++) codes.push(code);
+    // Reserved keys that should NOT be capturable (system/interaction keys)
+    const RESERVED_KEYS = new Set([
+        0x45, // E - Interaction (job/salon/autoshop/bank/clothes/vehicleKeys)
+        0x54, // T - Chat
+        0x49, // I - Inventory
+        0x4D, // M - Menu
+        0x4E, // N - Voice PTT
+        0x42, // B - Engine
+        0x4C, // L - Vehicle Lock
+        0x4A, // J - Seatbelt
+        0x47, // G - Passenger seat
+        0x70, // F1 - Help/F1 menu
+        0x71, // F2 - NoClip (admin)
+        0x72, // F3 - Unused
+        0x73, // F4 - Admin Panel
+        0x74, // F5 - Unused
+        0x75, // F6 - Unused
+        0x76, // F7 - Unused
+        0x77, // F8 - Unused
+        0x78, // F9 - Unused
+        0x79, // F10 - Unused
+        0x7A, // F11 - Unused
+        0x7B, // F12 - Unused
+        0x10, // Shift
+        0x11, // Ctrl
+        0x12, // Alt
+        0x14, // CapsLock
+        0x1B, // Escape
+        0x20, // Space
+        0x0D, // Enter
+        0x09, // Tab
+        0x1B, // Escape (duplicate, safe)
+    ]);
+
+    // Keyboard VK codes + Mouse 4 / Mouse 5 (excluding reserved)
+    const codes = [5, 6]; // Mouse 4, Mouse 5
+    for (let code = 8; code <= 255; code++) {
+        if (!RESERVED_KEYS.has(code)) codes.push(code);
+    }
 
     codes.forEach(code => {
         const handler = () => {
@@ -214,6 +249,11 @@ function startClientKeybindCapture(id) {
     mp.events.call('client:menuNotify', 'info', 'РќР°Р¶РјРёС‚Рµ РєР»Р°РІРёС€Сѓ РёР»Рё Mouse 4/5. Esc вЂ” РѕС‚РјРµРЅР°');
 }
 // --- END CLIENT-SIDE KEYBIND CAPTURE ---
+
+mp.events.add('cef:startKeybindCapture', (actionId) => {
+    startClientKeybindCapture(actionId);
+});
+
 // --- РљРћРќР•Р¦ РЎРРЎРўР•РњР« РљР›РђР’РРЁ ---
 // --- PROXIMITY VOICE: PUSH TO TALK ---
 let voiceAuthorized = false;
@@ -333,6 +373,16 @@ mp.events.add('cef:hudReady', () => {
     });
 });
 
+mp.events.add('client:syncMoscowClock', (time, date) => {
+    if (hudBrowser) {
+        hudBrowser.execute(`updateMoscowClock(${JSON.stringify(time)}, ${JSON.stringify(date)})`);
+    }
+});
+
+mp.events.add('cef:hudNotify', (type, title, message, duration = 5000) => {
+    pushHudNotification(type, title, message, duration);
+});
+
 // Р С™Р В»Р В°Р Р†Р С‘РЎв‚¬Р В° T (0x54) РІР‚вЂќ РЎвЂЎР В°РЎвЂљ
 registerKeybind('chat', 0x54, null, () => {
     if (isAnyUiOpen()) return;
@@ -342,24 +392,49 @@ registerKeybind('chat', 0x54, null, () => {
 
 // Р РЋР С”РЎР‚РЎвЂ№Р Р†Р В°Р ВµР С РЎРѓРЎвЂљР В°Р Р…Р Т‘Р В°РЎР‚РЎвЂљР Р…РЎвЂ№Р в„– HUD GTA
 mp.events.add('render', () => {
-    mp.game.ui.hideHudComponentThisFrame(3);
-    mp.game.ui.hideHudComponentThisFrame(4);
-    mp.game.ui.hideHudComponentThisFrame(7);
-    mp.game.ui.hideHudComponentThisFrame(9);
+    mp.game.ui.hideHudComponentThisFrame(3);  // Cash
+    mp.game.ui.hideHudComponentThisFrame(4);  // MP Cash
+    mp.game.ui.hideHudComponentThisFrame(7);  // Area Name
+    mp.game.ui.hideHudComponentThisFrame(9);  // Street Name
+
+    // Disable GTA help messages / hints
+    if (menuSettings.gameHints === false) {
+        mp.game.ui.clearHelp(true);
+        mp.game.ui.clearPrints();
+    }
 });
 
-// --- DISABLE GTA DEFAULT WEAPON WHEEL AND HOTKEYS ---
+// --- DISABLE GTA DEFAULT WEAPON WHEEL, HOTKEYS, AND HINTS ---
 mp.events.add('render', () => {
+    // Weapon wheel controls
     const weaponControls = [
         14, 15, 16, 17, 37,
         157, 158, 159, 160, 161, 162, 163, 164
     ];
 
-    weaponControls.forEach(control => {
+    // Vehicle hints (enter/exit, cinematic cam, etc.)
+    const vehicleHintControls = [
+        23,  // Enter vehicle
+        75,  // Exit vehicle (F)
+        0,   // Camera (V)
+        1,   // Look L/R
+        2,   // Look U/D
+    ];
+
+    // Interaction hints
+    const interactionControls = [
+        51,  // E - Context interaction (we handle this ourselves)
+        38,  // E - Pickup (vehicle)
+        47,  // G - Weapon drop
+        58,  // G - Detonate sticky bomb
+    ];
+
+    const allControls = [...weaponControls, ...vehicleHintControls, ...interactionControls];
+    allControls.forEach(control => {
         mp.game.controls.disableControlAction(0, control, true);
     });
 });
-// --- END GTA WEAPON WHEEL BLOCK ---
+// --- END GTA CONTROLS BLOCK ---
 mp.events.add('playerReady', () => {
     
 mp.gui.chat.show(false);
@@ -489,14 +564,115 @@ setInterval(() => {
         const engine = veh.getIsEngineRunning();
         const locked = veh.getDoorLockStatus() === 2;
         hudBrowser.execute(`updateSpeedo(true, ${speed}, ${rpm}, ${gear}, ${engine}, ${locked})`);
+
+        // Cruise control: maintain speed
+        if (cruiseControl.enabled && p.seat === 0) {
+            const currentSpeed = veh.getSpeed() * 3.6;
+            const diff = cruiseControl.speed - currentSpeed;
+            if (Math.abs(diff) > 1.5) {
+                // Apply throttle/brake to maintain speed
+                if (diff > 0) {
+                    veh.setForwardSpeed(cruiseControl.speed / 3.6);
+                } else {
+                    // Light braking
+                    veh.setForwardSpeed(cruiseControl.speed / 3.6);
+                }
+            }
+            // Show cruise indicator on HUD
+            if (hudBrowser) {
+                hudBrowser.execute(`if (window.setCruiseControl) window.setCruiseControl(true, ${cruiseControl.speed})`);
+            }
+        } else if (cruiseControl.enabled && p.seat !== 0) {
+            // Passenger - disable cruise
+            cruiseControl.enabled = false;
+            cruiseControl.speed = 0;
+            if (hudBrowser) {
+                hudBrowser.execute(`if (window.setCruiseControl) window.setCruiseControl(false, 0)`);
+            }
+        } else {
+            if (hudBrowser) {
+                hudBrowser.execute(`if (window.setCruiseControl) window.setCruiseControl(false, 0)`);
+            }
+        }
     } else {
         hudBrowser.execute(`updateSpeedo(false, 0, 0, 0, false, false)`);
+        // Disable cruise when not in vehicle
+        if (cruiseControl.enabled) {
+            cruiseControl.enabled = false;
+            cruiseControl.speed = 0;
+            if (hudBrowser) {
+                hudBrowser.execute(`if (window.setCruiseControl) window.setCruiseControl(false, 0)`);
+            }
+        }
     }}, 120);
 
 // Р С›РЎвЂљР С”Р В»РЎР‹РЎвЂЎР В°Р ВµР С Р В°Р Р†РЎвЂљР С•Р В·Р В°Р С—РЎС“РЎРѓР С” Р Т‘Р Р†Р С‘Р С–Р В°РЎвЂљР ВµР В»РЎРЏ
 mp.events.add('playerEnterVehicle', () => {
-    mp.players.local.setConfigFlag(429, true);
+    const player = mp.players.local;
+    player.setConfigFlag(429, true);
+
+    // Auto-engine start if enabled and player is driver
+    if (menuSettings.autoEngine && player.seat === 0 && player.vehicle) {
+        const veh = player.vehicle;
+        // Only auto-start if engine is off and player has keys
+        if (!veh.getIsEngineRunning()) {
+            setTimeout(() => {
+                mp.events.callRemote('server:toggleEngine');
+            }, 500);
+        }
+    }
+
+    // Apply speedometer style from settings
+    if (hudBrowser && menuSettings.speedometerStyle) {
+        hudBrowser.execute(`if (window.applyHudSettings) window.applyHudSettings(${JSON.stringify({ speedometerStyle: menuSettings.speedometerStyle })})`);
+    }
 });
+
+// Auto-door closing when exiting vehicle
+mp.events.add('playerExitVehicle', (vehicle, seat) => {
+    if (!menuSettings.autoDoors) return;
+    if (seat !== 0) return; // Only for driver
+    if (!vehicle || !vehicle.handle) return;
+
+    // Close all doors with a small delay
+    setTimeout(() => {
+        for (let i = 0; i < 6; i++) {
+            vehicle.setDoorShut(i, false);
+        }
+    }, 500);
+});
+
+// Cruise control state
+let cruiseControl = {
+    enabled: false,
+    speed: 0
+};
+
+// K (0x4B) - Cruise Control toggle
+registerKeybind('cruiseControl', 0x4B, () => {
+    if (isAnyUiOpen()) return;
+    const player = mp.players.local;
+    if (!player.vehicle) return;
+    if (player.seat !== 0) return;
+
+    const veh = player.vehicle;
+    const speed = veh.getSpeed(); // m/s
+    const speedKmh = Math.round(speed * 3.6);
+
+    if (cruiseControl.enabled) {
+        cruiseControl.enabled = false;
+        cruiseControl.speed = 0;
+        mp.gui.chat.push('!{#f59e0b}[Круиз-контроль] Выключен');
+    } else {
+        if (speedKmh < 10) {
+            mp.gui.chat.push('!{#ef4444}[Круиз-контроль] Минимальная скорость 10 км/ч');
+            return;
+        }
+        cruiseControl.enabled = true;
+        cruiseControl.speed = speedKmh;
+        mp.gui.chat.push(`!{#10b981}[Круиз-контроль] Установлен: ${speedKmh} км/ч`);
+    }
+}, null);
 
 // B (0x42) РІР‚вЂќ Р Т‘Р Р†Р С‘Р С–Р В°РЎвЂљР ВµР В»РЎРЉ
 registerKeybind('passenger', 0x47, null, enterPassengerVehicle);
@@ -528,12 +704,30 @@ function toggleMenu() {
 
     menuBrowser = mp.browsers.new('package://cef/menu/index.html');
     mp.gui.cursor.show(true, true);
-    setTimeout(() => { mp.events.callRemote('server:getMenuData'); mp.events.callRemote('server:getMenuSettings'); }, 150);
+    setTimeout(() => {
+        mp.events.callRemote('server:getMenuData');
+        mp.events.callRemote('server:getMenuSettings');
+        if (menuBrowser) {
+            menuBrowser.execute('setKeybinds(' + getGameKeybinds() + ')');
+        }
+    }, 150);
 }
 
 registerKeybind('menu', 0x4D, null, toggleMenu);
 
 mp.events.add('client:setMenuData', (jsonData) => { if (menuBrowser) menuBrowser.execute(`setMenuData(${jsonData})`); });
+
+let menuSettings = {};
+
+mp.events.add('client:setMenuSettings', (jsonStr) => {
+    try {
+        menuSettings = JSON.parse(jsonStr);
+        // Apply speedometer style to HUD
+        if (hudBrowser && menuSettings.speedometerStyle) {
+            hudBrowser.execute(`if (window.applyHudSettings) window.applyHudSettings(${JSON.stringify(menuSettings)})`);
+        }
+    } catch (_) { menuSettings = {}; }
+});
 
 mp.events.add('cef:sendReport', (text) => mp.events.callRemote('server:sendReport', text));
 mp.events.add('cef:redeemPromo', (code) => mp.events.callRemote('server:redeemPromo', code));
@@ -549,8 +743,29 @@ mp.events.add('cef:toggleRadar', (state) => mp.game.ui.displayRadar(Boolean(stat
 mp.events.add('cef:closeMenu', () => { if (menuBrowser) toggleMenu(); });
 mp.events.add('cef:startKeybindCapture', (id) => startClientKeybindCapture(id));
 
+mp.events.add('cef:saveMenuSetting', (key, value) => {
+    mp.events.callRemote('server:saveMenuSetting', key, value);
+});
+
 mp.events.add('cef:requestKeybinds', () => {
     if (menuBrowser) menuBrowser.execute('setKeybinds(' + getGameKeybinds() + ')');
+});
+
+// --- SUPPORT SYSTEM ---
+mp.events.add('client:support:ticketCreated', (jsonStr) => {
+    if (menuBrowser) menuBrowser.execute(`if (window.onSupportTicketCreated) window.onSupportTicketCreated(${jsonStr})`);
+});
+
+mp.events.add('client:support:setMyTickets', (jsonStr) => {
+    if (menuBrowser) menuBrowser.execute(`if (window.onSupportMyTickets) window.onSupportMyTickets(${jsonStr})`);
+});
+
+mp.events.add('client:support:setTicketMessages', (jsonStr) => {
+    if (menuBrowser) menuBrowser.execute(`if (window.onSupportTicketMessages) window.onSupportTicketMessages(${jsonStr})`);
+});
+
+mp.events.add('client:support:setAllTickets', (jsonStr) => {
+    if (menuBrowser) menuBrowser.execute(`if (window.onSupportAllTickets) window.onSupportAllTickets(${jsonStr})`);
 });
 
 mp.events.add('cef:setKeybind', (id, code) => {
@@ -713,24 +928,17 @@ mp.events.add('cef:closeClothes', closeClothes);
 mp.events.add('cef:previewClothes', (cat, id) => mp.events.callRemote('server:previewClothes', cat, id));
 mp.events.add('cef:buyClothes', (cat, id) => mp.events.callRemote('server:buyClothes', cat, id));
 
-// --- Р С’Р Р†РЎвЂљР С•РЎРѓР В°Р В»Р С•Р Р… (Plitkoklad AutoShop) ---
-mp.events.add('browserDomReady', (browser) => {
-    if (browser !== autoshopBrowser || pendingAutoshopData === null) return;
-
-    const data = pendingAutoshopData;
-    pendingAutoshopData = null;
-
-    autoshopBrowser.execute(
-        'if (typeof window.onOpenAutoshop === "function") window.onOpenAutoshop(' +
-        JSON.stringify(data) + ');'
-    );
-});
+// --- PLITKOKLAD AUTOSHOP ---
 mp.events.add('client:openAutoshop', (jsonStr) => {
     if (isAnyUiOpen()) return;
-    pendingAutoshopData = jsonStr;
     autoshopBrowser = mp.browsers.new('package://cef/autoshop/index.html');
     mp.gui.cursor.show(true, true);
-
+    // Wait for CEF to load, then push data via global function
+    setTimeout(() => {
+        if (autoshopBrowser) {
+            autoshopBrowser.execute('if (typeof window.onOpenAutoshop === "function") window.onOpenAutoshop(' + jsonStr + ');');
+        }
+    }, 300);
 });
 
 function closeAutoshop() {
