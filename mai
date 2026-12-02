@@ -1,0 +1,551 @@
+
+$ErrorActionPreference = 'Stop'
+$root = 'D:\ragemp_rp'
+$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+$backup = Join-Path $root "backups\menu-patch-$stamp"
+$temp = Join-Path $root "backups\menu-patch-temp-$stamp"
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+
+$serverIndex = Join-Path $root 'packages\rp_core\index.js'
+$menuServer  = Join-Path $root 'packages\rp_core\menu.js'
+$clientIndex = Join-Path $root 'client_packages\index.js'
+$menuMain    = Join-Path $root 'client_packages\cef\menu\js\main.js'
+$hudHtml     = Join-Path $root 'client_packages\cef\hud\index.html'
+$settingsFile = Join-Path $root 'packages\rp_core\menu_settings.js'
+
+$files = @($serverIndex,$menuServer,$clientIndex,$menuMain,$hudHtml)
+
+foreach ($p in $files) {
+    if (!(Test-Path -LiteralPath $p)) {
+        throw "Не найден файл: $p"
+    }
+}
+if (Test-Path -LiteralPath $settingsFile) {
+    throw 'menu_settings.js уже существует. Остановлено без изменений.'
+}
+
+$serverIndexText = [IO.File]::ReadAllText($serverIndex)
+$menuServerText  = [IO.File]::ReadAllText($menuServer)
+$clientText      = [IO.File]::ReadAllText($clientIndex)
+$mainText        = [IO.File]::ReadAllText($menuMain)
+$hudText         = [IO.File]::ReadAllText($hudHtml)
+
+function CountText([string]$source, [string]$needle) {
+    return ([regex]::Matches($source, [regex]::Escape($needle))).Count
+}
+
+function ReplaceOnce(
+    [string]$source,
+    [string]$old,
+    [string]$new,
+    [string]$label
+) {
+    $count = CountText $source $old
+    if ($count -ne 1) {
+        throw "Участок '$label': найдено $count совпадений вместо 1. Ничего не изменено."
+    }
+    return $source.Replace($old, $new)
+}
+
+# ------------------------------------------------------------
+# PRE-FLIGHT: все проверки выполняются до изменения файлов.
+# ------------------------------------------------------------
+
+$anchors = @(
+    @{n='server require menu';t=$serverIndexText;a="require('./menu');"},
+    @{n='menu inventory import';t=$menuServerText;a="const { addItem } = require('./inventory');"},
+    @{n='promo claim point';t=$menuServerText;a='    player.usedPromos.add(code);'},
+    @{n='client menu open';t=$clientText;a="setTimeout(() => mp.events.callRemote('server:getMenuData'), 150);"},
+    @{n='client menu data event';t=$clientText;a="mp.events.add('client:setMenuData', (jsonData) => { if (menuBrowser) menuBrowser.execute(`setMenuData(${jsonData})`); });"},
+    @{n='existing promo bridge';t=$clientText;a="mp.events.add('cef:redeemPromo', (code) => mp.events.callRemote('server:redeemPromo', code));"},
+    @{n='existing report bridge';t=$clientText;a="mp.events.add('cef:sendReport', (text) => mp.events.callRemote('server:sendReport', text));"},
+    @{n='toggle handler';t=$mainText;a='            button.setAttribute("aria-pressed", String(nextValue));'},
+    @{n='speed handler';t=$mainText;a='            data.speedometerStyle = Number(button.dataset.speed);'},
+    @{n='promo placeholder';t=$mainText;a='                if (result) result.textContent = value ? "Проверка промокода требует серверного обработчика." : "Введите промокод.";'},
+    @{n='support placeholder';t=$mainText;a='                    ? "Форма заполнена. Для отправки необходимо подключить серверный обработчик."'},
+    @{n='menu settings insertion';t=$mainText;a='    // Совместимость с существующими вызовами клиента.'},
+    @{n='HUD style closing';t=$hudText;a='</style>'},
+    @{n='HUD body closing';t=$hudText;a='</body>'},
+    @{n='HUD speedometer';t=$hudText;a='<div class="speedo" id="speedo">'}
+)
+
+foreach ($a in $anchors) {
+    $count = CountText $a.t $a.a
+    if ($count -ne 1) {
+        throw "Проверка '$($a.n)': найдено $count совпадений вместо 1. Ничего не изменено."
+    }
+}
+
+if ($clientText.Contains('cef:saveMenuSetting')) {
+    throw 'Обработчик сохранения настроек уже найден. Остановлено.'
+}
+if ($serverIndexText.Contains("require('./menu_settings')")) {
+    throw 'Подключение menu_settings уже существует. Остановлено.'
+}
+if ($menuServerText.Contains('player_promo_redemptions')) {
+    throw 'Таблица защиты промокодов уже подключена. Остановлено.'
+}
+
+# ------------------------------------------------------------
+# SERVER: модуль постоянного хранения настроек.
+# ------------------------------------------------------------
+
+$settingsModule = @'
+const db = require('./db');
+
+const DEFAULTS = {
+    speedometerStyle: 1
+};
+
+let tablePromise = null;
+
+async function ensureTable() {
+    if (!tablePromise) {
+        tablePromise = db.query(`
+            CREATE TABLE IF NOT EXISTS player_menu_settings (
+                account_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+                settings LONGTEXT NOT NULL,
+                updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    ON UPDATE CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        `).catch(err => {
+            tablePromise = null;
+            throw err;
+        });
+    }
+    return tablePromise;
+}
+
+function parseSettings(value) {
+    try {
+        const parsed = typeof value === 'string' ? JSON.parse(value) : value;
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+        return parsed;
+    } catch (_) {
+        return {};
+    }
+}
+
+function sendSettings(player, settings) {
+    player.call('client:setMenuSettings', [JSON.stringify(settings)]);
+}
+
+mp.events.add('server:getMenuSettings', async player => {
+    if (!player || !player.accountId) return;
+
+    try {
+        await ensureTable();
+
+        const [rows] = await db.query(
+            'SELECT settings FROM player_menu_settings WHERE account_id = ? LIMIT 1',
+            [player.accountId]
+        );
+
+        const saved = rows && rows[0] ? parseSettings(rows[0].settings) : {};
+        const settings = { ...DEFAULTS, ...saved };
+
+        player.menuSettings = settings;
+        sendSettings(player, settings);
+    } catch (err) {
+        console.error('[MENU SETTINGS] Load error:', err);
+        sendSettings(player, DEFAULTS);
+    }
+});
+
+mp.events.add('server:saveMenuSetting', async (player, key, value) => {
+    if (!player || !player.accountId || typeof key !== 'string') return;
+    if (!/^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/.test(key)) return;
+
+    if (key === 'speedometerStyle') {
+        value = Number(value);
+        if (!Number.isInteger(value) || value < 1 || value > 6) return;
+    } else if (typeof value !== 'boolean') {
+        return;
+    }
+
+    try {
+        await ensureTable();
+
+        const settings = {
+            ...DEFAULTS,
+            ...(player.menuSettings || {}),
+            [key]: value
+        };
+
+        await db.query(
+            `INSERT INTO player_menu_settings (account_id, settings)
+             VALUES (?, ?)
+             ON DUPLICATE KEY UPDATE settings = VALUES(settings)`,
+            [player.accountId, JSON.stringify(settings)]
+        );
+
+        player.menuSettings = settings;
+        sendSettings(player, settings);
+    } catch (err) {
+        console.error('[MENU SETTINGS] Save error:', err);
+        player.call('client:menuNotify', ['error', 'Не удалось сохранить настройку.']);
+    }
+});
+
+'@
+
+# ------------------------------------------------------------
+# SERVER: защита промокодов в базе данных.
+# ------------------------------------------------------------
+
+$promoCode = @'
+    await db.query(`
+        CREATE TABLE IF NOT EXISTS player_promo_redemptions (
+            account_id BIGINT UNSIGNED NOT NULL,
+            promo_code VARCHAR(32) NOT NULL,
+            redeemed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (account_id, promo_code)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+
+    const [promoClaim] = await db.query(
+        'INSERT IGNORE INTO player_promo_redemptions (account_id, promo_code) VALUES (?, ?)',
+        [player.accountId, code]
+    );
+
+    if (!promoClaim || Number(promoClaim.affectedRows) !== 1) {
+        return player.call('client:menuNotify', ['error', 'Вы уже активировали этот промокод.']);
+    }
+
+    player.usedPromos.add(code);
+'@
+
+$newMenuServer = ReplaceOnce $menuServerText `
+    "const { addItem } = require('./inventory');" `
+    "const { addItem } = require('./inventory');`r`nconst db = require('./db');" `
+    'DB import'
+
+$newMenuServer = ReplaceOnce $newMenuServer `
+    '    player.usedPromos.add(code);' `
+    $promoCode `
+    'persistent promo claim'
+
+$newServerIndex = ReplaceOnce $serverIndexText `
+    "require('./menu');" `
+    "require('./menu');`r`nrequire('./menu_settings');" `
+    'settings module registration'
+
+# ------------------------------------------------------------
+# CLIENT: bridge CEF <-> RAGE:MP <-> MySQL.
+# ------------------------------------------------------------
+
+$clientBridge = @'
+
+// PLITKOKLAD MENU SETTINGS BRIDGE
+mp.events.add('cef:requestMenuSettings', () => {
+    mp.events.callRemote('server:getMenuSettings');
+});
+
+mp.events.add('cef:saveMenuSetting', (key, value) => {
+    mp.events.callRemote('server:saveMenuSetting', String(key), value);
+});
+
+mp.events.add('client:setMenuSettings', json => {
+    try {
+        const settings = typeof json === 'string' ? JSON.parse(json) : json;
+        if (!settings || typeof settings !== 'object') return;
+
+        if (menuBrowser) {
+            menuBrowser.execute(
+                'if (window.applyMenuSettings) window.applyMenuSettings(' +
+                JSON.stringify(settings) + ');'
+            );
+        }
+
+        if (hudBrowser) {
+            hudBrowser.execute(
+                'if (window.applyHudSettings) window.applyHudSettings(' +
+                JSON.stringify(settings) + ');'
+            );
+        }
+
+        if (settings.hudRadar !== undefined) {
+            mp.game.ui.displayRadar(Boolean(settings.hudRadar));
+        }
+    } catch (err) {
+        console.error('[MENU SETTINGS] Invalid settings:', err);
+    }
+});
+// END MENU SETTINGS BRIDGE
+'@
+
+$newClient = ReplaceOnce $clientText `
+    "setTimeout(() => mp.events.callRemote('server:getMenuData'), 150);" `
+    "setTimeout(() => { mp.events.callRemote('server:getMenuData'); mp.events.callRemote('server:getMenuSettings'); }, 150);" `
+    'request settings on menu open'
+
+$newClient = ReplaceOnce $newClient `
+    "mp.events.add('client:setMenuData', (jsonData) => { if (menuBrowser) menuBrowser.execute(``setMenuData(`${jsonData})``); });" `
+    "mp.events.add('client:setMenuData', (jsonData) => { if (menuBrowser) menuBrowser.execute(``setMenuData(`${jsonData})``); });" `
+    'menu data event'
+
+# Добавляем мост после существующих событий CEF.
+$newClient += "`r`n" + $clientBridge
+
+# ------------------------------------------------------------
+# CEF MENU: сохранение переключателей, спидометра и форм.
+# ------------------------------------------------------------
+
+$newMain = ReplaceOnce $mainText `
+    'class="rf-switch ${value ? "on" : ""}" data-toggle="${key}"' `
+    'class="rf-switch ${((data.uiSettings && data.uiSettings[key] !== undefined) ? data.uiSettings[key] : value) ? "on" : ""}" data-toggle="${key}"' `
+    'toggle state rendering'
+
+$newMain = ReplaceOnce $newMain `
+    '            button.setAttribute("aria-pressed", String(nextValue));' `
+    '            button.setAttribute("aria-pressed", String(nextValue));' + "`r`n" +
+    '            if (window.mp && mp.trigger) mp.trigger("cef:saveMenuSetting", key, nextValue);' `
+    'toggle save event'
+
+$newMain = ReplaceOnce $newMain `
+    '            data.speedometerStyle = Number(button.dataset.speed);' `
+    '            data.speedometerStyle = Number(button.dataset.speed);' + "`r`n" +
+    '            if (window.mp && mp.trigger) mp.trigger("cef:saveMenuSetting", "speedometerStyle", data.speedometerStyle);' `
+    'speedometer save event'
+
+$newMain = ReplaceOnce $newMain `
+    '                if (result) result.textContent = value ? "Проверка промокода требует серверного обработчика." : "Введите промокод."; ' `
+    '                if (result) result.textContent = value ? "Отправляем промокод..." : "Введите промокод."; ' `
+    'promo message'
+
+# Вариант без пробела после точки с запятой.
+if ($newMain.Contains('Проверка промокода требует серверного обработчика.')) {
+    $newMain = ReplaceOnce $newMain `
+        '                if (result) result.textContent = value ? "Проверка промокода требует серверного обработчика." : "Введите промокод."; ' `
+        '                if (result) result.textContent = value ? "Отправляем промокод..." : "Введите промокод."; ' `
+        'promo message fallback'
+}
+
+# Удаляем остаток старой заглушки, если в локальном файле нет пробела.
+if ($newMain.Contains('Проверка промокода требует серверного обработчика.')) {
+    $newMain = ReplaceOnce $newMain `
+        '                if (result) result.textContent = value ? "Проверка промокода требует серверного обработчика." : "Введите промокод."; ' `
+        '                if (result) result.textContent = value ? "Отправляем промокод..." : "Введите промокод."; ' `
+        'promo message'
+}
+
+$newMain = ReplaceOnce $newMain `
+    '                    ? "Форма заполнена. Для отправки необходимо подключить серверный обработчик."' `
+    '                    ? "Отправляем обращение администрации..."' `
+    'support message'
+
+$newMain = ReplaceOnce $newMain `
+    '                if (result) result.textContent = value ? "Отправляем промокод..." : "Введите промокод."; ' `
+    '                if (result) result.textContent = value ? "Отправляем промокод..." : "Введите промокод."; ' + "`r`n" +
+    '                if (value && window.mp && mp.trigger) mp.trigger("cef:redeemPromo", value);' `
+    'promo trigger'
+
+$newMain = ReplaceOnce $newMain `
+    '                    : "Заполните тему и описание обращения."; ' `
+    '                    : "Заполните тему и описание обращения."; ' + "`r`n" +
+    '                if (subject && message && window.mp && mp.trigger) mp.trigger("cef:sendReport", "[" + subject + "] " + message);' `
+    'support trigger'
+
+$applyMenu = @'
+    window.applyMenuSettings = settings => {
+        menuData = menuData || {};
+        menuData.uiSettings = {
+            ...(menuData.uiSettings || {}),
+            ...(settings || {})
+        };
+        if (settings && settings.speedometerStyle) {
+            menuData.speedometerStyle = Number(settings.speedometerStyle);
+        }
+        render();
+    };
+
+'@
+
+$newMain = ReplaceOnce $newMain `
+    '    // Совместимость с существующими вызовами клиента.' `
+    ($applyMenu + '    // Совместимость с существующими вызовами клиента.') `
+    'menu settings apply function'
+
+# ------------------------------------------------------------
+# HUD: шесть стилей и применение настроек без перезахода.
+# ------------------------------------------------------------
+
+$hudCss = @'
+/* PLITKOKLAD LIVE SPEEDOMETER STYLES */
+#speedo.speed-style-1 { border-radius:1.1vh; }
+#speedo.speed-style-2 {
+    border-radius:.35vh;
+    border:1px solid rgba(230,91,145,.7);
+    background:linear-gradient(135deg,rgba(8,10,18,.98),rgba(35,12,30,.94));
+}
+#speedo.speed-style-3 {
+    background:rgba(5,8,14,.72);
+    border:0;
+    box-shadow:none;
+    backdrop-filter:none;
+}
+#speedo.speed-style-3 .speed-val { font-size:6.2vh; }
+#speedo.speed-style-3 .gauge-wrap { width:19vh;height:11vh; }
+#speedo.speed-style-4 {
+    border:1px solid rgba(168,105,255,.9);
+    box-shadow:0 0 2vh rgba(145,80,255,.35);
+    background:linear-gradient(145deg,rgba(22,12,42,.97),rgba(8,10,18,.96));
+}
+#speedo.speed-style-4 .gauge-fill { stroke:#a86bff; }
+#speedo.speed-style-5 {
+    width:21vh;
+    border-radius:2vh;
+    background:rgba(8,13,22,.78);
+    border:1px solid rgba(255,255,255,.2);
+    backdrop-filter:blur(1.5vh);
+}
+#speedo.speed-style-6 {
+    width:23vh;
+    border-radius:0;
+    border:2px solid rgba(255,255,255,.25);
+    background:rgba(4,6,10,.97);
+    box-shadow:0 0 0 .35vh rgba(0,0,0,.4);
+}
+'@
+
+$newHud = ReplaceOnce $hudText `
+    '</style>' `
+    ($hudCss + "`r`n</style>") `
+    'HUD speedometer CSS'
+
+$hudScript = @'
+<script id="plit-hud-settings">
+window.applyHudSettings = function(settings) {
+    settings = settings || {};
+
+    const speedo = document.getElementById('speedo');
+    if (speedo) {
+        for (let i = 1; i <= 6; i++) {
+            speedo.classList.remove('speed-style-' + i);
+        }
+        const style = Math.max(1, Math.min(6, Number(settings.speedometerStyle) || 1));
+        speedo.classList.add('speed-style-' + style);
+    }
+
+    if (settings.hudSpeedometer !== undefined && speedo) {
+        speedo.style.display = settings.hudSpeedometer ? '' : 'none';
+    }
+
+    if (settings.hudMoney !== undefined) {
+        document.querySelectorAll('.money-line').forEach(el => {
+            el.style.display = settings.hudMoney ? '' : 'none';
+        });
+    }
+
+    if (settings.hudEnabled !== undefined) {
+        document.querySelectorAll('.top-right,.hints,.bottom-left').forEach(el => {
+            el.style.display = settings.hudEnabled ? '' : 'none';
+        });
+        if (speedo && settings.hudSpeedometer === undefined) {
+            speedo.style.display = settings.hudEnabled ? '' : 'none';
+        }
+    }
+};
+</script>
+'@
+
+$newHud = ReplaceOnce $newHud `
+    '</body>' `
+    ($hudScript + "`r`n</body>") `
+    'HUD settings script'
+
+# ------------------------------------------------------------
+# Проверяем подготовленные файлы до замены оригиналов.
+# ------------------------------------------------------------
+
+if (!$newMenuServer.Contains('player_promo_redemptions')) {
+    throw 'Проверка промокодов не пройдена.'
+}
+if (!$newClient.Contains('server:getMenuSettings') -or !$newClient.Contains('client:setMenuSettings')) {
+    throw 'Клиентский мост настроек не собран.'
+}
+if (!$newMain.Contains('cef:redeemPromo') -or !$newMain.Contains('cef:sendReport')) {
+    throw 'Подключение промокода/обращения не собрано.'
+}
+if (!$newMain.Contains('window.applyMenuSettings')) {
+    throw 'Функция применения настроек меню отсутствует.'
+}
+if (!$newHud.Contains('speed-style-6') -or !$newHud.Contains('window.applyHudSettings')) {
+    throw 'Стили HUD не собраны.'
+}
+
+New-Item -ItemType Directory -Path $temp -Force | Out-Null
+
+$tempFiles = @{
+    $serverIndex = Join-Path $temp 'server-index.js'
+    $menuServer = Join-Path $temp 'menu.js'
+    $clientIndex = Join-Path $temp 'client-index.js'
+    $menuMain = Join-Path $temp 'menu-main.js'
+    $settingsFile = Join-Path $temp 'menu_settings.js'
+}
+
+[IO.File]::WriteAllText($tempFiles[$serverIndex], $newServerIndex, $utf8)
+[IO.File]::WriteAllText($tempFiles[$menuServer], $newMenuServer, $utf8)
+[IO.File]::WriteAllText($tempFiles[$clientIndex], $newClient, $utf8)
+[IO.File]::WriteAllText($tempFiles[$menuMain], $newMain, $utf8)
+[IO.File]::WriteAllText($tempFiles[$settingsFile], $settingsModule, $utf8)
+
+foreach ($p in $tempFiles.Values) {
+    & node --check $p
+    if ($LASTEXITCODE -ne 0) {
+        throw "node --check не пройден: $p. Оригиналы не изменены."
+    }
+}
+
+# ------------------------------------------------------------
+# BACKUP + INSTALL. При ошибке восстанавливаем оригиналы.
+# ------------------------------------------------------------
+
+New-Item -ItemType Directory -Path $backup -Force | Out-Null
+
+foreach ($p in $files) {
+    $relative = $p.Substring($root.Length).TrimStart('\')
+    $destination = Join-Path $backup $relative
+    New-Item -ItemType Directory -Path (Split-Path $destination -Parent) -Force | Out-Null
+    Copy-Item -LiteralPath $p -Destination $destination
+}
+
+try {
+    [IO.File]::WriteAllText($serverIndex, $newServerIndex, $utf8)
+    [IO.File]::WriteAllText($menuServer, $newMenuServer, $utf8)
+    [IO.File]::WriteAllText($clientIndex, $newClient, $utf8)
+    [IO.File]::WriteAllText($menuMain, $newMain, $utf8)
+    [IO.File]::WriteAllText($hudHtml, $newHud, $utf8)
+    [IO.File]::WriteAllText($settingsFile, $settingsModule, $utf8)
+
+    foreach ($p in @($serverIndex,$menuServer,$clientIndex,$menuMain,$settingsFile)) {
+        & node --check $p
+        if ($LASTEXITCODE -ne 0) {
+            throw "Финальная проверка не пройдена: $p"
+        }
+    }
+}
+catch {
+    foreach ($p in $files) {
+        $relative = $p.Substring($root.Length).TrimStart('\')
+        $source = Join-Path $backup $relative
+        if (Test-Path -LiteralPath $source) {
+            Copy-Item -LiteralPath $source -Destination $p -Force
+        }
+    }
+
+    if (Test-Path -LiteralPath $settingsFile) {
+        Remove-Item -LiteralPath $settingsFile -Force
+    }
+
+    throw "Ошибка установки. Оригиналы восстановлены. $($_.Exception.Message)"
+}
+
+Write-Host ''
+Write-Host 'PATCH INSTALLED' -ForegroundColor Green
+Write-Host 'Настройки меню: сохранение в MySQL.'
+Write-Host 'Промокоды: защита от повторной активации после перезапуска.'
+Write-Host 'Обращения: подключены к существующему серверному обработчику.'
+Write-Host 'Спидометр: 6 стилей, смена без перезахода.'
+Write-Host 'JavaScript: node --check OK'
+Write-Host "Резервная копия: $backup"
