@@ -57,10 +57,12 @@ let clothesBrowser = null;
 let spawnBrowser = null;
 let shop24Browser = null;
 let autoshopBrowser = null;
-let xmenuBrowser = null;
-let gmenuBrowser = null;
+let pendingAutoshopData = null;
 let deathBrowser = null;
+let pendingDeathData = null;
 let vehicleKeysBrowser = null;
+let gmenuBrowser = null;
+let xmenuBrowser = null;
 
 let authCam = null;
 let camAngle = 0;
@@ -80,10 +82,10 @@ function isAnyUiOpen() {
         clothesBrowser ||
         shop24Browser ||
         autoshopBrowser ||
-        xmenuBrowser ||
-        gmenuBrowser ||
         deathBrowser ||
         vehicleKeysBrowser ||
+        gmenuBrowser ||
+        xmenuBrowser ||
         mp.players.local.isTypingInTextChat
     );
 }
@@ -103,13 +105,21 @@ function registerKeybind(id, defaultKey, onDown, onUp) {
         key = defaultKey;
     }
 
-    if (Object.keys(gameKeybinds).some(other => gameKeybinds[other] === key)) {
+    // Resolve conflicts by finding a free key, falling back to default
+    let conflict = Object.keys(gameKeybinds).find(other => gameKeybinds[other] === key);
+    if (conflict) {
+        // Try default key
         key = defaultKey;
-    }
-
-    if (Object.keys(gameKeybinds).some(other => gameKeybinds[other] === key)) {
-        console.error('[KEYBINDS] Default key conflict:', id);
-        return;
+        conflict = Object.keys(gameKeybinds).find(other => gameKeybinds[other] === key);
+        if (conflict) {
+            // Find any free key
+            for (let k = 1; k <= 255; k++) {
+                if (!Object.keys(gameKeybinds).some(other => gameKeybinds[other] === k)) {
+                    key = k;
+                    break;
+                }
+            }
+        }
     }
 
     gameKeybinds[id] = key;
@@ -491,10 +501,14 @@ mp.events.add('playerEnterVehicle', () => {
 // B (0x42) РІР‚вЂќ Р Т‘Р Р†Р С‘Р С–Р В°РЎвЂљР ВµР В»РЎРЉ
 registerKeybind('passenger', 0x47, null, enterPassengerVehicle);
 registerKeybind('seatbelt', 0x4A, null, togglePlitSeatbelt);
-registerKeybind('engine', 0x42, null, () => {
+registerKeybind('engine', 0x42, () => {
     if (isAnyUiOpen()) return;
-    if (mp.players.local.vehicle) mp.events.callRemote('server:toggleEngine');
-});
+    const player = mp.players.local;
+    if (!player.vehicle) return;
+    if (player.seat !== 0) return;
+    console.log('[Engine] Keybind triggered, calling server:toggleEngine');
+    mp.events.callRemote('server:toggleEngine');
+}, null);
 
 // L (0x4C) РІР‚вЂќ Р В·Р В°Р СР С”Р С‘
 registerKeybind('lock', 0x4C, null, () => {
@@ -514,103 +528,10 @@ function toggleMenu() {
 
     menuBrowser = mp.browsers.new('package://cef/menu/index.html');
     mp.gui.cursor.show(true, true);
-    setTimeout(() => mp.events.callRemote('server:getMenuData'), 150);
+    setTimeout(() => { mp.events.callRemote('server:getMenuData'); mp.events.callRemote('server:getMenuSettings'); }, 150);
 }
 
 registerKeybind('menu', 0x4D, null, toggleMenu);
-
-// --- X-MENU (Animation Circle Menu) - X key (0x58) ---
-
-function toggleXMenu() {
-    if (xmenuBrowser) {
-        xmenuBrowser.destroy();
-        xmenuBrowser = null;
-        mp.gui.cursor.show(false, false);
-        mp.players.local.freezePosition(false);
-        return;
-    }
-    if (isAnyUiOpen()) return;
-
-    xmenuBrowser = mp.browsers.new('package://cef/xmenu/index.html');
-    mp.gui.cursor.show(true, true);
-    mp.players.local.freezePosition(true);
-    setTimeout(() => mp.events.callRemote('server:getXMenuData'), 150);
-}
-
-registerKeybind('xmenu', 0x58, null, toggleXMenu); // X key
-
-mp.events.add('cef:xmenu:closed', () => {
-    if (xmenuBrowser) {
-        xmenuBrowser.destroy();
-        xmenuBrowser = null;
-        mp.gui.cursor.show(false, false);
-        mp.players.local.freezePosition(false);
-    }
-});
-
-mp.events.add('cef:xmenu:playAnim', (animKey) => {
-    mp.events.callRemote('cef:xmenu:playAnim', animKey);
-});
-
-mp.events.add('cef:xmenu:stopAnim', () => {
-    mp.events.callRemote('cef:xmenu:stopAnim');
-});
-
-mp.events.add('cef:xmenu:addFavorite', (animKey) => {
-    mp.events.callRemote('cef:xmenu:addFavorite', animKey);
-});
-
-mp.events.add('cef:xmenu:removeFavorite', (index) => {
-    mp.events.callRemote('cef:xmenu:removeFavorite', index);
-});
-
-mp.events.add('cef:xmenu:addBind', (slotIndex, animKey) => {
-    mp.events.callRemote('cef:xmenu:addBind', slotIndex, animKey);
-});
-
-mp.events.add('cef:xmenu:removeBind', (slotIndex) => {
-    mp.events.callRemote('cef:xmenu:removeBind', slotIndex);
-});
-
-// --- Server opens X-Menu (e.g. from G-Menu animation category) ---
-mp.events.add('client:openXMenu', (jsonData) => {
-    if (!xmenuBrowser) return;
-    xmenuBrowser.call('client:openXMenu', jsonData);
-});
-
-// --- G-MENU (Radial Menu) - G key (0x47) ---
-
-function toggleGMenu() {
-    if (gmenuBrowser) {
-        gmenuBrowser.destroy();
-        gmenuBrowser = null;
-        mp.gui.cursor.show(false, false);
-        return;
-    }
-    if (isAnyUiOpen()) return;
-
-    gmenuBrowser = mp.browsers.new('package://cef/gmenu/index.html');
-    mp.gui.cursor.show(true, true);
-    setTimeout(() => mp.events.callRemote('server:getGMenuData'), 150);
-}
-
-registerKeybind('gmenu', 0x72, null, toggleGMenu); // F3 key
-
-mp.events.add('client:openGMenu', (jsonData) => {
-    if (!gmenuBrowser) return;
-    gmenuBrowser.call('client:openGMenu', jsonData);
-});
-mp.events.add('cef:gmenu:closed', () => {
-    if (gmenuBrowser) {
-        gmenuBrowser.destroy();
-        gmenuBrowser = null;
-        mp.gui.cursor.show(false, false);
-    }
-});
-
-mp.events.add('cef:gmenu:action', (action, data) => {
-    mp.events.callRemote('cef:gmenu:action', action, data);
-});
 
 mp.events.add('client:setMenuData', (jsonData) => { if (menuBrowser) menuBrowser.execute(`setMenuData(${jsonData})`); });
 
@@ -793,11 +714,23 @@ mp.events.add('cef:previewClothes', (cat, id) => mp.events.callRemote('server:pr
 mp.events.add('cef:buyClothes', (cat, id) => mp.events.callRemote('server:buyClothes', cat, id));
 
 // --- Р С’Р Р†РЎвЂљР С•РЎРѓР В°Р В»Р С•Р Р… (Plitkoklad AutoShop) ---
+mp.events.add('browserDomReady', (browser) => {
+    if (browser !== autoshopBrowser || pendingAutoshopData === null) return;
+
+    const data = pendingAutoshopData;
+    pendingAutoshopData = null;
+
+    autoshopBrowser.execute(
+        'if (typeof window.onOpenAutoshop === "function") window.onOpenAutoshop(' +
+        JSON.stringify(data) + ');'
+    );
+});
 mp.events.add('client:openAutoshop', (jsonStr) => {
     if (isAnyUiOpen()) return;
+    pendingAutoshopData = jsonStr;
     autoshopBrowser = mp.browsers.new('package://cef/autoshop/index.html');
     mp.gui.cursor.show(true, true);
-    setTimeout(() => { if (autoshopBrowser) autoshopBrowser.execute(`onOpenAutoshop(${jsonStr})`); }, 150);
+
 });
 
 function closeAutoshop() {
@@ -1131,8 +1064,22 @@ function stopDeathCamera() {
 }
 
 // --- DEATH MENU CLIENT BRIDGE ---
+mp.events.add('browserDomReady', (browser) => {
+    if (browser !== deathBrowser || pendingDeathData === null) return;
+
+    const data = pendingDeathData;
+    pendingDeathData = null;
+
+    deathBrowser.execute(
+        'if (typeof initDeath === "function") initDeath(' +
+        JSON.stringify(data) + ');'
+    );
+});
+
 mp.events.add('client:showDeathMenu', (data) => {
     if (deathBrowser) return;
+
+    pendingDeathData = data || {};
 
     if (hudBrowser) hudBrowser.active = false;
 
@@ -1142,12 +1089,6 @@ mp.events.add('client:showDeathMenu', (data) => {
     deathBrowser = mp.browsers.new('package://cef/death/index.html');
     startDeathCamera();
     mp.gui.cursor.show(true, true);
-
-    setTimeout(() => {
-        if (deathBrowser) {
-            deathBrowser.execute(`initDeath(${JSON.stringify(data)})`);
-        }
-    }, 200);
 });
 
 mp.events.add('cef:deathWaitMedics', () => {
@@ -1167,6 +1108,7 @@ mp.events.add('client:extendDeathTimer', (seconds) => {
 mp.events.add('client:closeDeathMenu', () => {
     stopDeathCamera();
 
+    pendingDeathData = null;
     if (deathBrowser) {
         deathBrowser.destroy();
         deathBrowser = null;
@@ -1195,6 +1137,7 @@ mp.events.add('client:setDeathGps', (x, y, z, playerName) => {
 mp.events.add('playerSpawn', () => {
     stopDeathCamera();
 
+    pendingDeathData = null;
     if (deathBrowser) {
         deathBrowser.destroy();
         deathBrowser = null;
@@ -1311,7 +1254,6 @@ mp.events.add('playerEnterVehicle', (vehicle, seat) => {
     player.setConfigFlag(184, true);
 
     if (vehicle && vehicle.handle) {
-        mp.game.vehicle.setVehicleNeedsToBeHotwired(vehicle.handle, false);
         mp.game.audio.setVehRadioStation(vehicle.handle, 'OFF');
     }
 
@@ -1332,3 +1274,40 @@ mp.events.add('playerLeaveVehicle', () => {
     player.setCanBeDraggedOut(true);
     player.setCanBeKnockedOffVehicle(0);
 });
+
+// PLITKOKLAD MENU SETTINGS BRIDGE
+mp.events.add('cef:requestMenuSettings', () => {
+    mp.events.callRemote('server:getMenuSettings');
+});
+
+mp.events.add('cef:saveMenuSetting', (key, value) => {
+    mp.events.callRemote('server:saveMenuSetting', String(key), value);
+});
+
+mp.events.add('client:setMenuSettings', json => {
+    try {
+        const settings = typeof json === 'string' ? JSON.parse(json) : json;
+        if (!settings || typeof settings !== 'object') return;
+
+        if (menuBrowser) {
+            menuBrowser.execute(
+                'if (window.applyMenuSettings) window.applyMenuSettings(' +
+                JSON.stringify(settings) + ');'
+            );
+        }
+
+        if (typeof hudBrowser !== 'undefined' && hudBrowser) {
+            hudBrowser.execute(
+                'if (window.applyHudSettings) window.applyHudSettings(' +
+                JSON.stringify(settings) + ');'
+            );
+        }
+
+        if (settings.hudRadar !== undefined) {
+            mp.game.ui.displayRadar(Boolean(settings.hudRadar));
+        }
+    } catch (err) {
+        console.error('[MENU SETTINGS] Invalid settings:', err);
+    }
+});
+// END MENU SETTINGS BRIDGE

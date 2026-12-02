@@ -1,0 +1,1168 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Plitkoklad RP — Admin</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:rgba(5,7,10,.96);color:#e8e9ed;font-family:Arial,sans-serif;overflow:hidden}
+.app{height:100vh;display:flex;background:linear-gradient(120deg,#101318,#090b0f)}
+.sidebar{width:230px;background:#0b0e12;border-right:1px solid #222831;padding:24px 14px;display:flex;flex-direction:column}
+.logo{font-size:19px;font-weight:900;letter-spacing:1px;padding:4px 12px 26px}
+.logo span{color:#f18a32}
+.caption{font-size:10px;color:#626b78;font-weight:bold;letter-spacing:1.6px;padding:15px 12px 8px}
+.nav{display:flex;align-items:center;gap:12px;padding:12px;border-radius:7px;color:#929ba8;font-size:13px;cursor:pointer;margin:2px 0;transition:.15s}
+.nav:hover{background:#191e25;color:#fff}
+.nav.active{background:#2b1d13;color:#ff9a45;border-left:3px solid #f18a32;padding-left:9px}
+.nav i{width:18px;text-align:center;font-style:normal;font-size:16px}
+.bottom{margin-top:auto;border-top:1px solid #222831;padding:18px 10px 0;color:#7f8996;font-size:12px}
+.admin{display:flex;align-items:center;gap:10px}
+.avatar{width:34px;height:34px;border-radius:8px;background:#332317;color:#ff9a45;display:grid;place-items:center;font-weight:bold}
+.main{flex:1;padding:28px 34px;overflow:auto}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:28px}
+h1{font-size:24px;margin:0 0 7px}
+.sub{color:#77818e;font-size:12px}
+.actions{display:flex;gap:10px;align-items:center}
+.status{font-size:11px;color:#6ed69b;background:#14251d;padding:9px 13px;border-radius:6px}
+.close{border:1px solid #303741;background:#171c23;color:#cbd0d8;border-radius:6px;padding:9px 14px;cursor:pointer}
+.close:hover{background:#292f38}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+.card{background:#13181f;border:1px solid #252c35;border-radius:9px;padding:18px}
+.card-label{font-size:11px;color:#858f9c;margin-bottom:14px}
+.card-value{font-size:27px;font-weight:800}
+.card-foot{font-size:11px;color:#727d8a;margin-top:8px}
+.orange{color:#f18a32}
+.green{color:#65ce91}
+.layout{display:grid;grid-template-columns:1.55fr 1fr;gap:16px}
+.panel{background:#13181f;border:1px solid #252c35;border-radius:9px;padding:19px;margin-bottom:16px}
+.panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+.panel h2{font-size:14px;margin:0}
+.muted{color:#7d8794;font-size:11px}
+.activity{display:flex;gap:12px;padding:13px 0;border-bottom:1px solid #252c35;font-size:12px}
+.activity:last-child{border:0}
+.dot{width:7px;height:7px;background:#f18a32;border-radius:50%;margin-top:4px;flex-shrink:0}
+.activity small{display:block;color:#727d8a;margin-top:5px}
+.bar-row{display:flex;justify-content:space-between;font-size:12px;margin:18px 0 8px}
+.bar{height:6px;background:#252c35;border-radius:5px;overflow:hidden}
+.bar span{display:block;height:100%;background:#e98532;border-radius:5px}
+.table{width:100%;border-collapse:collapse;font-size:12px}
+.table th{text-align:left;color:#75808e;font-weight:normal;padding:12px 8px;border-bottom:1px solid #2a3039}
+.table td{padding:14px 8px;border-bottom:1px solid #252c35}
+.table tr:last-child td{border:0}
+.tag{padding:5px 8px;border-radius:5px;background:#202a22;color:#6bd493;font-size:10px}
+.tag.orange-tag{background:#302216;color:#f2a35f}
+.section{display:none}
+.section.active{display:block}
+.search{background:#0d1116;border:1px solid #303741;border-radius:6px;color:#ddd;padding:10px 12px;outline:none;width:220px}
+.search:focus{border-color:#e98532}
+.btn{background:#e98532;color:#17100a;border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:pointer}
+.btn:hover{background:#ffa34f}
+.placeholder{padding:55px;text-align:center;color:#7e8997}
+.placeholder b{display:block;color:#e5e8ed;font-size:17px;margin-bottom:10px}
+@media(max-width:1000px){.sidebar{width:190px}.main{padding:22px}.stats{grid-template-columns:repeat(2,1fr)}}
+</style>
+<style>
+.table-wrap{width:100%;overflow-x:auto}
+.table td{vertical-align:top;max-width:360px;white-space:normal;overflow-wrap:anywhere}
+.table .muted{color:#858b96}
+.panel-action{border:1px solid #454b55;background:#252a32;color:#e8eaf0;border-radius:6px;padding:7px 10px;margin:2px;cursor:pointer}
+.panel-action:hover{border-color:#f59e0b;color:#f59e0b}
+.panel-action.primary{background:#9a5b12;border-color:#c47a1d;color:white}
+.panel-action.danger{border-color:#874044;color:#ff9b9b}
+.status-open{color:#f5b04c}.status-claimed{color:#80b8ff}.status-closed,.status-approved{color:#80d49a}.status-rejected{color:#ff8585}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar">
+ <div class="logo">PLITKOKLAD <span>RP</span></div>
+ <div class="caption">ОСНОВНОЕ</div>
+ <div class="nav active" data-page="overview"><i>▦</i>Обзор</div>
+ <div class="nav" data-page="players"><i>♙</i>Игроки</div>
+ <div class="nav" data-page="reports"><i>✉</i>Репорты</div>
+ <div class="nav" data-page="punishments"><i>⊘</i>Наказания</div>
+ <div class="nav" data-page="appeals"><i>⚑</i>Обжалования</div>
+ <div class="caption">УПРАВЛЕНИЕ</div>
+ <div class="nav" data-page="map"><i>⌖</i>Карта</div>
+ <div class="nav" data-page="events"><i>◇</i>Мероприятия</div>
+ <div class="nav" data-page="world"><i>☼</i>Управление миром</div>
+ <div class="nav" data-page="factions"><i>⚑</i>Фракции и банды</div>
+ <div class="nav" data-page="vehicles"><i>▰</i>Транспорт</div>
+ <div class="caption">СИСТЕМА</div>
+ <div class="nav" data-page="staff"><i>♧</i>Персонал</div>
+ <div class="nav" data-page="logs"><i>≡</i>Логи действий</div>
+ <div class="nav" data-page="help"><i>?</i>Справка</div>
+ <div class="bottom"><div class="admin"><div class="avatar">A</div><div><b style="color:#e5e8ed">Администратор</b><br><span>Plitkoklad RP</span></div></div></div>
+</aside>
+<main class="main">
+ <div class="top">
+  <div><h1 id="pageTitle">Обзор</h1><div class="sub">Центр управления сервером · Plitkoklad RolePlay</div></div>
+  <div class="actions"><span class="status">● Панель активна</span><button class="close" id="closeBtn">Закрыть ×</button></div>
+ </div>
+ <div class="section active" id="overview">
+  <div class="stats">
+   <div class="card"><div class="card-label">ИГРОКОВ ОНЛАЙН</div><div class="card-value">— <span class="orange">/ 100</span></div><div class="card-foot">Данные сервера подключим отдельно</div></div>
+   <div class="card"><div class="card-label">АДМИНИСТРАТОРОВ</div><div class="card-value">—</div><div class="card-foot">Сейчас в сети</div></div>
+   <div class="card"><div class="card-label">АКТИВНЫЕ РЕПОРТЫ</div><div class="card-value orange">—</div><div class="card-foot">Ожидают ответа</div></div>
+   <div class="card"><div class="card-label">РАБОТА СЕРВЕРА</div><div class="card-value green">ONLINE</div><div class="card-foot">Статус клиента</div></div>
+  </div>
+  <div class="layout">
+   <div>
+    <div class="panel"><div class="panel-head"><h2>Последние действия</h2><span class="muted">Журнал администратора</span></div>
+     <div class="activity"><span class="dot"></span><div>Журнал действий будет подключён к серверу<small>Ожидание данных</small></div></div>
+     <div class="activity"><span class="dot"></span><div>Система управления игроками<small>Модуль интерфейса готовится</small></div></div>
+     <div class="activity"><span class="dot"></span><div>Панель администратора Plitkoklad RP создана<small>Текущая сессия</small></div></div>
+    </div>
+    <div class="panel"><div class="panel-head"><h2>Быстрые действия</h2><span class="muted">Инструменты</span></div>
+     <div style="display:flex;gap:9px;flex-wrap:wrap"><button class="btn" data-goto="players">Игроки</button><button class="close" data-goto="reports">Репорты</button><button class="close" data-goto="map">Карта</button><button class="close" data-goto="logs">Логи</button></div>
+    </div>
+   </div>
+   <div>
+    <div class="panel"><div class="panel-head"><h2>Состояние системы</h2><span class="tag">Интерфейс готов</span></div>
+     <div class="bar-row"><span>Клиентская панель</span><b class="green">100%</b></div><div class="bar"><span style="width:100%"></span></div>
+     <div class="bar-row"><span>Серверные интеграции</span><b class="orange">Ожидают</b></div><div class="bar"><span style="width:8%"></span></div>
+    </div>
+    <div class="panel"><div class="panel-head"><h2>Информация</h2></div><div class="muted" style="line-height:2">Проект: Plitkoklad RP<br>Панель: Admin Control Center<br>Открытие: F4<br>Доступ: уровень администратора от 1</div></div>
+   </div>
+  </div>
+ </div>
+ <div class="section" id="players"><div class="panel"><div class="panel-head"><h2>Управление игроками</h2><input class="search" id="playerSearch" placeholder="Поиск игрока..."></div><table class="table"><thead><tr><th>ИГРОК</th><th>ID</th><th>СТАТУС</th><th>ДЕЙСТВИЯ</th></tr></thead><tbody id="playersBody"><tr><td colspan="4" class="muted">Ожидание данных сервера...</td></tr></tbody></table></div></div>
+ <div class="section" id="reports">
+  <div class="panel">
+    <div class="panel-head"><h2>Центр репортов</h2><button class="btn" onclick="refreshAdminData()">Обновить</button></div>
+    <div class="muted" style="margin-bottom:12px">Новые обращения игроков, назначение ответственного и ответы.</div>
+    <div class="table-wrap"><table class="table"><thead><tr><th>№</th><th>ИГРОК</th><th>ОБРАЩЕНИЕ</th><th>СТАТУС</th><th>АДМИНИСТРАТОР</th><th>ДЕЙСТВИЯ</th></tr></thead><tbody id="reportsBody"><tr><td colspan="6" class="muted">Загрузка репортов...</td></tr></tbody></table></div>
+  </div>
+</div>
+<div class="section" id="punishments">
+  <div class="panel">
+    <div class="panel-head"><h2>История наказаний</h2><button class="btn" onclick="refreshAdminData()">Обновить</button></div>
+    <div class="muted" style="margin-bottom:12px">Баны, кики, муты и предупреждения из журнала администрации.</div>
+    <div class="table-wrap"><table class="table"><thead><tr><th>ТИП</th><th>ИГРОК / ДЕТАЛИ</th><th>ПРИЧИНА</th><th>АДМИНИСТРАТОР</th><th>ДАТА</th></tr></thead><tbody id="punishmentsBody"><tr><td colspan="5" class="muted">Загрузка истории...</td></tr></tbody></table></div>
+  </div>
+</div>
+<div class="section" id="appeals">
+  <div class="panel">
+    <div class="panel-head"><h2>Обжалования</h2><button class="btn" onclick="refreshAdminData()">Обновить</button></div>
+    <div class="muted" style="margin-bottom:12px">Игроки могут отправить обжалование командой /appeal.</div>
+    <div class="table-wrap"><table class="table"><thead><tr><th>№</th><th>ИГРОК</th><th>ТЕКСТ ОБРАЩЕНИЯ</th><th>СТАТУС</th><th>РЕШЕНИЕ</th><th>ДЕЙСТВИЯ</th></tr></thead><tbody id="appealsBody"><tr><td colspan="6" class="muted">Загрузка обжалований...</td></tr></tbody></table></div>
+  </div>
+</div></div>
+ <div class="section" id="map">
+ <div class="panel">
+  <div class="panel-head">
+   <h2>Игроки на карте</h2>
+   <button class="btn" onclick="adminExtraRefresh('map')">Обновить</button>
+  </div>
+  <p class="muted">Координаты, измерение и состояние игроков. Телепортация требует 2 уровень администрации.</p>
+  <div class="table-wrap">
+   <table class="table">
+    <thead><tr><th>ID</th><th>Игрок</th><th>X</th><th>Y</th><th>Z</th><th>Измерение</th><th>HP</th><th>Действие</th></tr></thead>
+    <tbody id="adminMapPlayers"><tr><td colspan="8" class="muted">Загрузка...</td></tr></tbody>
+   </table>
+  </div>
+ </div>
+ <div class="panel">
+  <div class="panel-head"><h2>Зелёные зоны</h2><button class="panel-action" onclick="adminExtraRefresh('map')">Обновить зоны</button></div>
+  <div class="admin-tools-grid">
+   <input id="adminZoneName" class="search" placeholder="Название зоны">
+   <input id="adminZoneX" class="search" type="number" step="0.1" placeholder="X">
+   <input id="adminZoneY" class="search" type="number" step="0.1" placeholder="Y">
+   <input id="adminZoneZ" class="search" type="number" step="0.1" placeholder="Z">
+   <input id="adminZoneRadius" class="search" type="number" value="30" min="2" max="500" placeholder="Радиус">
+   <button class="btn" onclick="adminCreateZone()">Создать зону</button>
+  </div>
+  <p class="muted">Зелёные зоны сохраняются в базе. Урон игрокам внутри активной зоны блокируется.</p>
+  <div class="table-wrap"><table class="table">
+   <thead><tr><th>ID</th><th>Название</th><th>Координаты</th><th>Радиус</th><th>Статус</th><th>Действия</th></tr></thead>
+   <tbody id="adminZonesBody"><tr><td colspan="6" class="muted">Загрузка...</td></tr></tbody>
+  </table></div>
+ </div>
+</div>
+
+<div class="section" id="events">
+ <div class="panel">
+  <h2>Создать мероприятие</h2>
+  <div class="admin-tools-grid" style="margin-top:14px">
+   <input id="adminEventTitle" class="search" placeholder="Название мероприятия" maxlength="100">
+   <input id="adminEventDescription" class="search" placeholder="Описание мероприятия" maxlength="500">
+   <button class="btn" onclick="adminCreateEvent()">Создать</button>
+   <button class="panel-action" onclick="adminExtraRefresh('events')">Обновить список</button>
+  </div>
+  <p class="muted">Создание, запуск и завершение мероприятий доступны с 4 уровня администрации.</p>
+ </div>
+ <div class="panel">
+  <h2>Список мероприятий</h2>
+  <div class="table-wrap"><table class="table">
+   <thead><tr><th>ID</th><th>Название</th><th>Описание</th><th>Статус</th><th>Создатель</th><th>Участники</th><th>Действия</th></tr></thead>
+   <tbody id="adminEventsBody"><tr><td colspan="7" class="muted">Загрузка...</td></tr></tbody>
+  </table></div>
+ </div>
+ <div class="panel">
+  <h2>Участники мероприятий</h2>
+  <div class="table-wrap"><table class="table">
+   <thead><tr><th>ID мероприятия</th><th>Аккаунт</th><th>Игрок</th></tr></thead>
+   <tbody id="adminEventMembersBody"><tr><td colspan="3" class="muted">Нет данных</td></tr></tbody>
+  </table></div>
+  <p class="muted">Игроки записываются командами /eventjoin и /eventleave во время активного мероприятия.</p>
+ </div>
+</div>
+
+<div class="section" id="world">
+ <div class="panel">
+  <h2>Время и погода</h2>
+  <div class="admin-tools-grid" style="margin-top:14px">
+   <input id="adminWorldTime" class="search" type="number" min="0" max="23" value="12" placeholder="Час 0–23">
+   <button class="btn" onclick="adminWorldAction('time')">Установить время</button>
+   <button class="btn" onclick="adminWorldAction('autoTime')">Включить время Москвы</button>
+   <select id="adminWorldWeather" class="search">
+    <option value="EXTRASUNNY">Ясно</option>
+    <option value="CLEAR">Чистое небо</option>
+    <option value="CLOUDS">Облачно</option>
+    <option value="OVERCAST">Пасмурно</option>
+    <option value="RAIN">Дождь</option>
+    <option value="THUNDER">Гроза</option>
+    <option value="FOGGY">Туман</option>
+    <option value="SMOG">Смог</option>
+    <option value="XMAS">Рождество</option>
+    <option value="SNOW">Снег</option>
+   </select>
+   <button class="btn" onclick="adminWorldAction('weather')">Установить погоду</button>
+  </div>
+ </div>
+ <div class="panel">
+  <h2>Состояние мира</h2>
+  <div class="admin-tools-grid" style="margin-top:14px">
+   <label style="display:flex;align-items:center;gap:10px;color:#ddd">
+    <input id="adminBlackout" type="checkbox" onchange="adminWorldAction('blackout')">
+    Блэкаут — отключить уличное освещение
+   </label>
+  </div>
+  <p class="muted">Время Москвы синхронизируется автоматически. Ручная установка часа отключает синхронизацию. Для возврата нажмите «Включить время Москвы». Управление доступно с 4 уровня администрации.</p>
+ </div>
+</div><div class="section" id="factions">
+  <div class="panel"><h3>Управление фракциями</h3>
+   <p>Выбери игрока во вкладке «Игроки».</p>
+   <select id="stage2Faction"></select>
+   <select id="stage2Rank"></select>
+
+<!-- FACTION_RANK_EDITOR_UI -->
+<div class="panel" style="margin-top:14px;border:1px solid #d97706">
+ <h3>Редактор рангов фракции</h3>
+ <p>Настрой названия и количество должностей. Изменения сохраняются в базе данных.</p>
+ <select id="rankEditorSelect"></select>
+ <input id="rankEditorName" type="text" maxlength="32" placeholder="Название нового или изменяемого ранга">
+ <div class="admin-tools-grid" style="margin-top:10px">
+  <button class="primary" onclick="rankEditorAction('add')">Добавить ранг</button>
+  <button onclick="rankEditorAction('rename')">Переименовать</button>
+  <button onclick="rankEditorAction('up')">Переместить выше</button>
+  <button onclick="rankEditorAction('down')">Переместить ниже</button>
+  <button onclick="rankEditorAction('delete')">Удалить ранг</button>
+ </div>
+ <p id="rankEditorStatus">Редактор доступен администратору 5 уровня.</p>
+</div>
+<!-- END FACTION_RANK_EDITOR_UI -->
+   <button onclick="stage2FactionAction('setleader')">Назначить лидером</button>
+   <button onclick="stage2FactionAction('invite')">Принять</button>
+   <button onclick="stage2FactionAction('setrank')">Изменить ранг</button>
+   <button onclick="stage2FactionAction('uninvite')">Уволить</button>
+   <button onclick="stage2RemoveFaction()">Снять с фракции</button>
+  </div>
+  <div class="panel"><h3>Участники онлайн</h3><button onclick="loadStage2()">Обновить</button>
+   <table><thead><tr><th>ID</th><th>Игрок</th><th>Фракция</th><th>Ранг</th></tr></thead><tbody id="stage2FactionBody"></tbody></table>
+  </div>
+ </div>
+ <div class="section" id="vehicles">
+ <div class="panel">
+  <h2>Управление транспортом</h2>
+  <p id="stage2VehicleTarget">Выбери игрока во вкладке «Игроки».</p>
+  <div class="admin-tools-grid">
+   <input id="stage2VehicleModel" list="adminVehicleModelList" placeholder="Модель личного автомобиля">
+   <button class="primary" onclick="stage2CreateVehicle()">Создать и сохранить игроку</button>
+   <button onclick="loadStage2()">Обновить список автомобилей</button>
+  </div>
+  <h3>Личный транспорт выбранного игрока</h3>
+  <table>
+   <thead><tr><th>DB ID</th><th>Название</th><th>Модель</th><th>Номер</th><th>Действия</th></tr></thead>
+   <tbody id="stage2VehicleBody"></tbody>
+  </table>
+ </div>
+
+ <div class="panel" style="margin-top:16px">
+  <h3>Быстрый административный спавн</h3>
+  <div class="admin-tools-grid">
+   <select id="adminVehicleSpawnTarget">
+    <option value="self">Возле меня</option>
+    <option value="selected">Возле выбранного игрока</option>
+   </select>
+   <input id="adminVehicleSpawnModel" list="adminVehicleModelList" placeholder="Модель автомобиля">
+   <button class="primary" onclick="adminSpawnVehicle()">Создать временный автомобиль</button>
+   <button onclick="adminVehicleQuick('repair')">Починить текущее авто</button>
+   <button onclick="adminVehicleQuick('delete')">Удалить текущее авто</button>
+   <button onclick="adminVehicleQuick('bring')">Привезти авто ко мне</button>
+  </div>
+  <datalist id="adminVehicleModelList">
+   <option value="4444"></option>
+   <option value="f812"></option>
+   <option value="polamggtr"></option>
+   <option value="gl63"></option>
+   <option value="peptos_911rs"></option>
+   <option value="schlagenstr"></option>
+   <option value="sjamg"></option>
+   <option value="aventador"></option>
+   <option value="laferrari"></option>
+   <option value="raptor2017"></option>
+   <option value="v250"></option>
+   <option value="w223b50"></option>
+   <option value="waldlc"></option>
+   <option value="xxxxx"></option>
+  </datalist>
+  <p style="color:#9298a3;font-size:12px">
+   Личный транспорт сохраняется в базе данных. Быстрый спавн создаёт временный автомобиль.
+  </p>
+ </div>
+</div>
+<div class="section" id="staff">
+  <div class="panel"><h3>Команда проекта</h3>
+   <p>Изменение уровней доступно владельцу (уровень 5).</p>
+   <button onclick="mp.trigger('cef:adminPanel:refreshStage2',null)">Обновить список</button>
+   <button onclick="stage2StaffLevel()">Изменить уровень по ID</button>
+   <table><thead><tr><th>ID</th><th>Игрок</th><th>Уровень</th></tr></thead><tbody id="stage2StaffBody"></tbody></table>
+  </div>
+ </div>
+ <div class="section" id="logs">
+ <div class="panel">
+  <div class="panel-head"><h2>Журнал действий администрации</h2><button class="btn" onclick="adminExtraRefresh('logs')">Обновить</button></div>
+  <div class="table-wrap"><table class="table">
+   <thead><tr><th>№</th><th>Администратор</th><th>Действие</th><th>Подробности</th><th>Дата</th></tr></thead>
+   <tbody id="adminLogsBody"><tr><td colspan="5" class="muted">Загрузка...</td></tr></tbody>
+  </table></div>
+ </div>
+</div><div class="section" id="help">
+ <div class="panel">
+  <h2>Справка администратора Plitkoklad RP</h2>
+  <p class="muted">Доступ к действиям определяется уровнем администратора. Сервер повторно проверяет права при каждом запросе.</p>
+  <div class="activity"><span class="dot"></span><div><b>1 уровень — Хелпер</b><small>Игроки, карта, репорты, история наказаний, просмотр логов.</small></div></div>
+  <div class="activity"><span class="dot"></span><div><b>2 уровень — Модератор</b><small>Телепортация к игрокам, управление транспортом, базовые меры модерации.</small></div></div>
+  <div class="activity"><span class="dot"></span><div><b>3 уровень — Администратор</b><small>Баны, измерения, расширенные инструменты и управление игроками.</small></div></div>
+  <div class="activity"><span class="dot"></span><div><b>4 уровень — Старший администратор</b><small>Мероприятия, погода, время, блэкаут, зелёные зоны, управление фракциями.</small></div></div>
+  <div class="activity"><span class="dot"></span><div><b>5 уровень — Владелец</b><small>Управление персоналом и редактор рангов фракций.</small></div></div>
+  <div class="activity"><span class="dot"></span><div><b>Команды мероприятий</b><small>/eventjoin — записаться на активное мероприятие; /eventleave — покинуть его.</small></div></div>
+ </div>
+</div></main>
+</div>
+<script>
+const titles={overview:'Обзор',players:'Игроки',reports:'Репорты',punishments:'Наказания',appeals:'Обжалования',map:'Карта',events:'Мероприятия',world:'Управление миром',factions:'Фракции и банды',vehicles:'Транспорт',staff:'Персонал',logs:'Логи действий',help:'Справка'};
+let adminPlayers = [];
+
+window.setPlayers = function(json) {
+    try {
+        adminPlayers = typeof json === 'string' ? JSON.parse(json) : json;
+        if (!Array.isArray(adminPlayers)) adminPlayers = [];
+        renderPlayers();
+    } catch (e) {
+        console.error('[ADMIN] Ошибка списка игроков:', e);
+    }
+};
+
+function renderPlayers() {
+    const body = document.getElementById('playersBody');
+    const search = (document.getElementById('playerSearch').value || '').toLowerCase().trim();
+    body.replaceChildren();
+
+    const filtered = adminPlayers.filter(p =>
+        String(p.name || '').toLowerCase().includes(search) ||
+        String(p.id ?? '').includes(search)
+    );
+
+    if (!filtered.length) {
+        const row = document.createElement('tr');
+        const cell = document.createElement('td');
+        cell.colSpan = 4;
+        cell.className = 'muted';
+        cell.textContent = adminPlayers.length ? 'Игроки не найдены' : 'На сервере пока нет игроков';
+        row.appendChild(cell);
+        body.appendChild(row);
+        return;
+    }
+
+    filtered.forEach(p => {
+        const row = document.createElement('tr');
+        const name = document.createElement('td');
+        const id = document.createElement('td');
+        const status = document.createElement('td');
+        const actions = document.createElement('td');
+
+        name.textContent = p.name || 'Без имени';
+        id.textContent = String(p.id ?? '-');
+        status.textContent = Number(p.adminLevel) > 0
+            ? 'Администратор · ур. ' + p.adminLevel
+            : 'Игрок';
+
+        const stats = document.createElement('button');
+        stats.className = 'action-btn';
+        stats.textContent = 'Выбрать';
+        stats.addEventListener('click', () => {
+            window.selectedAdminPlayer = p; window.showAdminPlayerCard(p);
+            document.querySelectorAll('#playersBody tr').forEach(r => r.classList.remove('selected'));
+            row.classList.add('selected');
+        });
+
+        actions.appendChild(stats);
+        row.append(name, id, status, actions);
+        body.appendChild(row);
+    });
+}
+
+document.getElementById('playerSearch').addEventListener('input', renderPlayers);
+let adminReports = [];
+let adminAppeals = [];
+let adminPunishments = [];
+
+function parseAdminRows(json) {
+    try {
+        const rows = typeof json === 'string' ? JSON.parse(json) : json;
+        return Array.isArray(rows) ? rows : [];
+    } catch (e) {
+        console.error('[ADMIN PANEL] JSON:', e);
+        return [];
+    }
+}
+function adminCell(row, value, className) {
+    const cell = document.createElement('td');
+    cell.textContent = value == null ? '-' : String(value);
+    if (className) cell.className = className;
+    row.appendChild(cell);
+    return cell;
+}
+function adminButton(parent, title, action, className) {
+    const button = document.createElement('button');
+    button.className = 'panel-action ' + (className || '');
+    button.textContent = title;
+    button.addEventListener('click', action);
+    parent.appendChild(button);
+}
+function formatAdminDate(value) {
+    if (!value) return '-';
+    const date = new Date(value);
+    return isNaN(date.getTime()) ? String(value) : date.toLocaleString('ru-RU');
+}
+function refreshAdminData() {
+    if (typeof mp !== 'undefined' && mp.trigger) mp.trigger('cef:adminPanel:refresh');
+}
+window.setReports = function(json) {
+    adminReports = parseAdminRows(json);
+    renderAdminReports();
+};
+window.setAppeals = function(json) {
+    adminAppeals = parseAdminRows(json);
+    renderAdminAppeals();
+};
+window.setPunishments = function(json) {
+    adminPunishments = parseAdminRows(json);
+    renderAdminPunishments();
+};
+function renderAdminReports() {
+    const body = document.getElementById('reportsBody');
+    if (!body) return;
+    body.replaceChildren();
+    if (!adminReports.length) {
+        const row = body.insertRow();
+        adminCell(row, 'Активных репортов нет', 'muted').colSpan = 6;
+        return;
+    }
+    adminReports.forEach(item => {
+        const row = body.insertRow();
+        adminCell(row, item.id);
+        adminCell(row, (item.player_name || 'Игрок') + ' [' + item.player_id + ']');
+        adminCell(row, item.message);
+        adminCell(row, item.status, 'status-' + item.status);
+        adminCell(row, item.admin_name || 'Не назначен');
+        const actions = row.insertCell();
+        if (item.status !== 'closed') {
+            adminButton(actions, 'Взять', () => {
+                mp.trigger('cef:adminPanel:reportAction', String(item.id), 'claim', '');
+            });
+            adminButton(actions, 'Ответить', () => {
+                const answer = prompt('Введите ответ игроку:');
+                if (answer && answer.trim()) mp.trigger('cef:adminPanel:reportAction', String(item.id), 'reply', answer.trim());
+            }, 'primary');
+            adminButton(actions, 'Закрыть', () => {
+                mp.trigger('cef:adminPanel:reportAction', String(item.id), 'close', '');
+            }, 'danger');
+        } else {
+            actions.textContent = 'Закрыт';
+        }
+    });
+}
+function renderAdminAppeals() {
+    const body = document.getElementById('appealsBody');
+    if (!body) return;
+    body.replaceChildren();
+    if (!adminAppeals.length) {
+        const row = body.insertRow();
+        adminCell(row, 'Обращений пока нет', 'muted').colSpan = 6;
+        return;
+    }
+    adminAppeals.forEach(item => {
+        const row = body.insertRow();
+        adminCell(row, item.id);
+        adminCell(row, item.player_name);
+        adminCell(row, item.message);
+        adminCell(row, item.status, 'status-' + item.status);
+        adminCell(row, item.resolution || item.admin_name || '-');
+        const actions = row.insertCell();
+        if (item.status === 'pending') {
+            adminButton(actions, 'Одобрить', () => {
+                const answer = prompt('Причина / решение по обжалованию:');
+                if (answer && answer.trim()) mp.trigger('cef:adminPanel:appealAction', String(item.id), 'approve', answer.trim());
+            }, 'primary');
+            adminButton(actions, 'Отклонить', () => {
+                const answer = prompt('Причина отказа:');
+                if (answer && answer.trim()) mp.trigger('cef:adminPanel:appealAction', String(item.id), 'reject', answer.trim());
+            }, 'danger');
+        } else {
+            actions.textContent = 'Рассмотрено';
+        }
+    });
+}
+function renderAdminPunishments() {
+    const body = document.getElementById('punishmentsBody');
+    if (!body) return;
+    body.replaceChildren();
+    if (!adminPunishments.length) {
+        const row = body.insertRow();
+        adminCell(row, 'Записей пока нет', 'muted').colSpan = 5;
+        return;
+    }
+    adminPunishments.forEach(item => {
+        const row = body.insertRow();
+        const labels = {ban:'Бан',kick:'Кик',mute:'Мут',unmute:'Снятие мута',warn:'Предупреждение'};
+        adminCell(row, labels[item.type] || item.type);
+        adminCell(row, item.target);
+        adminCell(row, item.reason);
+        adminCell(row, item.admin);
+        adminCell(row, formatAdminDate(item.date));
+    });
+}
+
+function showPage(id){
+ document.querySelectorAll('.section').forEach(x=>x.classList.toggle('active',x.id===id));
+ document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('active',x.dataset.page===id));
+ document.getElementById('pageTitle').textContent=titles[id]||'Обзор';
+}
+document.querySelectorAll('.nav').forEach(x=>x.addEventListener('click',()=>showPage(x.dataset.page)));
+document.querySelectorAll('[data-goto]').forEach(x=>x.addEventListener('click',()=>showPage(x.dataset.goto)));
+function closePanel(){if(typeof mp!=='undefined'&&mp.trigger)mp.trigger('cef:adminPanel:close');}
+document.getElementById('closeBtn').addEventListener('click',closePanel);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closePanel();});
+</script>
+
+<style>
+#adminPlayerCard {
+    position: fixed; right: 28px; top: 80px; width: 330px;
+    max-height: 82vh; overflow-y: auto; z-index: 9999;
+    display: none; padding: 20px; color: #eee;
+    background: #17191e; border: 1px solid #393d46;
+    border-radius: 12px; box-shadow: 0 12px 40px #000a;
+    font: 14px Arial, sans-serif;
+}
+#adminPlayerCard h2 { margin: 0 0 14px; color: #f59e0b; font-size: 19px; }
+#adminPlayerCard .player-info { line-height: 1.9; color: #cbd0d9; }
+#adminPlayerCard .player-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+#adminPlayerCard button { padding: 10px; border: 0; border-radius: 6px; cursor: pointer; color: white; background: #343943; }
+#adminPlayerCard button.warn { background: #9a6a16; }
+#adminPlayerCard button.danger { background: #a8323c; }
+#adminPlayerCard button.ban { background: #75252d; }
+#adminPlayerCard button.close { width: 100%; margin-top: 10px; background: #252932; }
+</style>
+<div id="adminPlayerCard">
+    <h2 id="adminPlayerTitle">Карточка игрока</h2>
+    <div class="player-info" id="adminPlayerInfo"></div>
+    <div class="player-actions" id="adminPlayerActions"></div>
+    <button class="close" onclick="document.getElementById('adminPlayerCard').style.display='none'">Закрыть карточку</button>
+</div>
+<script>
+window.showAdminPlayerCard = function(p) {
+    const card = document.getElementById('adminPlayerCard');
+    document.getElementById('adminPlayerTitle').textContent = (p.name || 'Игрок') + ' [' + p.id + ']';
+
+    const info = document.getElementById('adminPlayerInfo');
+    info.replaceChildren();
+
+    const fields = [
+        ['ID сервера', p.id],
+        ['ID аккаунта', p.accountId],
+        ['Уровень администрации', p.adminLevel],
+        ['Здоровье', p.health],
+        ['Броня', p.armour],
+        ['Наличные', '$' + Number(p.money || 0).toLocaleString('ru-RU')],
+        ['Банк', '$' + Number(p.bank || 0).toLocaleString('ru-RU')],
+        ['Фракция', (p.factionId || 0) + ' / ранг ' + (p.factionRank || 0)],
+        ['Измерение', p.dimension]
+    ];
+
+    fields.forEach(([label, value]) => {
+        const line = document.createElement('div');
+        line.textContent = label + ': ' + (value ?? '-');
+        info.appendChild(line);
+    });
+
+    const actions = document.getElementById('adminPlayerActions');
+    actions.replaceChildren();
+
+    function addAction(label, action, className, needsValue) {
+        const btn = document.createElement('button');
+        btn.textContent = label;
+        if (className) btn.className = className;
+        btn.addEventListener('click', () => {
+            if (window.adminPanelIsSelf && window.adminPanelIsSelf(p.id)) {
+                window.adminPanelNotice('Нельзя применять наказания к самому себе.');
+                return;
+            }
+            window.adminPanelAsk({
+                title: label + ' — ' + p.name,
+                reason: true,
+                duration: needsValue,
+                onSubmit: (reason, value) => {
+                    mp.trigger('cef:adminPanel:action', action, String(p.id), String(value || ''), reason);
+                }
+            });
+        });
+        actions.appendChild(btn);
+    }
+
+    addAction('Предупреждение', 'warn', 'warn', null);
+    addAction('Кик', 'kick', 'danger', null);
+    addAction('Мут', 'mute', 'danger', 'minutes');
+    addAction('Бан', 'ban', 'ban', 'days');
+
+    const unmute = document.createElement('button');
+    unmute.textContent = 'Снять мут';
+    unmute.addEventListener('click', () => {
+        if (window.adminPanelIsSelf && window.adminPanelIsSelf(p.id)) {
+            window.adminPanelNotice('Нельзя применять действия к самому себе.');
+            return;
+        }
+        window.adminPanelAsk({
+            title: 'Снять мут — ' + p.name,
+            reason: false,
+            onSubmit: () => mp.trigger('cef:adminPanel:action', 'unmute', String(p.id), '', '')
+        });
+    });
+    actions.appendChild(unmute);
+
+    card.style.display = 'block';
+};
+</script>
+<script>
+// ================= ADMIN_PANEL_STAGE2_UI_LOGIC =================
+function stage2Parse(data) {
+    if (typeof data === 'string') {
+        try { return JSON.parse(data); } catch(e) { return {}; }
+    }
+    return data || {};
+}
+function stage2Selected() {
+    return window.selectedAdminPlayer || null;
+}
+function loadStage2() {
+    const p = stage2Selected();
+    mp.trigger('cef:adminPanel:refreshStage2', p ? p.id : null);
+}
+window.setFactions = function(raw) {
+    const data = stage2Parse(raw);
+    const select = document.getElementById('stage2Faction');
+    const body = document.getElementById('stage2FactionBody');
+    if (!select || !body) return;
+
+    const current = select.value;
+    select.replaceChildren();
+    Object.values(data.factions || {}).forEach(f => {
+        const option = document.createElement('option');
+        option.value = f.id;
+        option.textContent = f.name;
+        select.appendChild(option);
+    });
+    if (current) select.value = current;
+
+    body.replaceChildren();
+    (data.members || []).forEach(p => {
+        const tr = document.createElement('tr');
+        [p.id, p.name, (data.factions[p.factionId] || {}).name || p.factionId, p.factionRank].forEach(v => {
+            const td = document.createElement('td');
+            td.textContent = String(v ?? '');
+            tr.appendChild(td);
+        });
+        body.appendChild(tr);
+    });
+};
+function stage2FactionAction(action) {
+    const p = stage2Selected();
+    if (!p) { window.adminPanelNotice('Сначала выбери игрока во вкладке Игроки.'); return; }
+    const faction = document.getElementById('stage2Faction').value;
+    const rank = document.getElementById('stage2Rank').value;
+    mp.trigger('cef:adminPanel:factionAction', action, String(p.id), String(faction), String(rank));
+}
+function stage2RemoveFaction() {
+    const p = stage2Selected();
+    if (!p) { window.adminPanelNotice('Сначала выбери игрока во вкладке Игроки.'); return; }
+    if (!confirm('Снять игрока с фракции?')) return;
+    mp.trigger('cef:adminPanel:factionAction', 'setleader', String(p.id), '0', '0');
+}
+window.setVehicles = function(raw) {
+    const data = stage2Parse(raw);
+    const body = document.getElementById('stage2VehicleBody');
+    const target = document.getElementById('stage2VehicleTarget');
+    if (!body) return;
+    if (target) target.textContent = data.targetName ? 'Транспорт игрока: ' + data.targetName + ' (ID ' + data.targetId + ')' : 'Игрок не выбран';
+    body.replaceChildren();
+    (data.vehicles || []).forEach(v => {
+        const tr = document.createElement('tr');
+        [v.id, v.name, v.model, v.plate].forEach(value => {
+            const td = document.createElement('td');
+            td.textContent = String(value ?? '');
+            tr.appendChild(td);
+        });
+        const actions = document.createElement('td');
+        [['К нему','goto'],['Ремонт','repair'],['Замок','lock'],['Удалить','delete']].forEach(([label,action]) => {
+            const button = document.createElement('button');
+            button.textContent = label;
+            button.addEventListener('click', () => stage2VehicleAction(action, v.id));
+            actions.appendChild(button);
+        });
+        tr.appendChild(actions);
+        body.appendChild(tr);
+    });
+};
+function stage2CreateVehicle() {
+    const p = stage2Selected();
+    const model = document.getElementById('stage2VehicleModel').value.trim();
+    if (!p) { window.adminPanelNotice('Сначала выбери игрока во вкладке Игроки.'); return; }
+    if (!model) { window.adminPanelNotice('Укажи модель транспорта.'); return; }
+    if (typeof window.adminPanelNotice === 'function') window.adminPanelNotice('Создаём личный транспорт для ' + p.name + '.');
+    mp.trigger('cef:adminPanel:vehicleAction', 'create', String(p.id), '0', model);
+}
+function stage2VehicleAction(action, dbId) {
+    const p = stage2Selected();
+    if (!p) { window.adminPanelNotice('Сначала выбери игрока во вкладке Игроки.'); return; }
+    if (action === 'delete' && !window.confirm('Удалить транспорт из базы и игры?')) return;
+    mp.trigger('cef:adminPanel:vehicleAction', action, String(p.id), String(dbId), '');
+}
+window.setStaff = function(raw) {
+    const staff = stage2Parse(raw);
+    const body = document.getElementById('stage2StaffBody');
+    if (!body) return;
+    body.replaceChildren();
+    (Array.isArray(staff) ? staff : []).forEach(p => {
+        const tr = document.createElement('tr');
+        [p.id, p.name, p.level].forEach(value => {
+            const td = document.createElement('td');
+            td.textContent = String(value ?? '');
+            tr.appendChild(td);
+        });
+        body.appendChild(tr);
+    });
+};
+function stage2StaffLevel() {
+    const id = prompt('ID игрока:');
+    if (id === null || !/^\d+$/.test(id)) return;
+    const level = prompt('Новый уровень администрации (0–5):');
+    if (level === null || !/^[0-5]$/.test(level)) return;
+    if (!confirm('Изменить уровень игрока ' + id + ' на ' + level + '?')) return;
+    mp.trigger('cef:adminPanel:staffLevel', id, Number(level));
+}
+// ================= END ADMIN_PANEL_STAGE2_UI_LOGIC =================
+</script>
+<style id="adminPanelModalStyles">
+#adminPanelModal{display:none;position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.72);align-items:center;justify-content:center}
+#adminPanelModal .modal-box{width:390px;max-width:90vw;background:#191b20;border:1px solid #393d45;border-radius:12px;padding:22px;color:#eee;box-shadow:0 20px 70px #000}
+#adminPanelModal h2{font-size:19px;margin:0 0 18px}
+#adminPanelModal label{display:block;color:#aeb3bd;font-size:12px;margin:12px 0 6px}
+#adminPanelModal input{width:100%;box-sizing:border-box;background:#101216;border:1px solid #393d45;border-radius:6px;padding:11px;color:#fff;outline:none}
+#adminPanelModal input:focus{border-color:#e58a32}
+#adminPanelModal .modal-buttons{display:flex;gap:9px;margin-top:18px}
+#adminPanelModal button{flex:1;padding:10px;border:0;border-radius:6px;background:#e58a32;color:#171717;font-weight:700;cursor:pointer}
+#adminPanelModal button.cancel{background:#30343c;color:#ddd}
+#adminPanelNotice{display:none;position:fixed;z-index:100000;bottom:28px;left:50%;transform:translateX(-50%);background:#292d35;color:#fff;padding:13px 20px;border-radius:8px;border:1px solid #e58a32}
+</style>
+<div id="adminPanelModal">
+ <div class="modal-box">
+  <h2 id="adminPanelModalTitle"></h2>
+  <div id="adminPanelModalFields"></div>
+  <div class="modal-buttons">
+   <button class="cancel" id="adminPanelModalCancel">Отмена</button>
+   <button id="adminPanelModalSubmit">Подтвердить</button>
+  </div>
+ </div>
+</div>
+<div id="adminPanelNotice"></div>
+<script>
+// ================= ADMIN_PANEL_NATIVE_MODAL_FIX =================
+(function(){
+ const modal=document.getElementById('adminPanelModal');
+ const fields=document.getElementById('adminPanelModalFields');
+ let submitCallback=null;
+ window.adminPanelNotice=function(message){
+  const box=document.getElementById('adminPanelNotice');
+  box.textContent=message;
+  box.style.display='block';
+  clearTimeout(window.adminPanelNoticeTimer);
+  window.adminPanelNoticeTimer=setTimeout(()=>box.style.display='none',2600);
+ };
+ window.adminPanelIsSelf=function(id){
+  try{return Number(id)===Number(mp.players.local.remoteId);}catch(e){return false;}
+ };
+ window.adminPanelAsk=function(options){
+  document.getElementById('adminPanelModalTitle').textContent=options.title||'Подтверждение';
+  fields.replaceChildren();
+  if(options.reason){
+   const label=document.createElement('label');label.textContent='Причина';
+   const input=document.createElement('input');input.id='adminPanelReason';input.placeholder='Укажи причину действия';
+   fields.append(label,input);
+  }
+  if(options.duration){
+   const label=document.createElement('label');
+   label.textContent=options.duration==='minutes'?'Срок мута (минуты)':'Срок бана (дни)';
+   const input=document.createElement('input');input.id='adminPanelDuration';input.type='number';
+   input.min='1';input.max=options.duration==='minutes'?'1440':'3650';
+   input.value=options.duration==='minutes'?'30':'1';
+   fields.append(label,input);
+  }
+  submitCallback=options.onSubmit;
+  modal.style.display='flex';
+  const reason=document.getElementById('adminPanelReason');
+  if(reason)reason.focus();
+ };
+ function close(){modal.style.display='none';submitCallback=null;}
+ document.getElementById('adminPanelModalCancel').addEventListener('click',close);
+ document.getElementById('adminPanelModalSubmit').addEventListener('click',()=>{
+  const reason=document.getElementById('adminPanelReason');
+  const duration=document.getElementById('adminPanelDuration');
+  const r=reason?reason.value.trim():'';
+  const v=duration?duration.value.trim():'';
+  if(reason&&!r){window.adminPanelNotice('Укажи причину.');return;}
+  if(duration&&(!/^\d+$/.test(v)||Number(v)<1||Number(v)>Number(duration.max))){
+   window.adminPanelNotice('Укажи корректный срок.');return;
+  }
+  const callback=submitCallback;close();
+  if(callback)callback(r,v);
+ });
+ modal.addEventListener('click',e=>{if(e.target===modal)close();});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.style.display==='flex')close();});
+})();
+// ================= END ADMIN_PANEL_NATIVE_MODAL_FIX =================
+</script>
+<style id="fullAdminToolsStyles">
+.admin-tools-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.admin-tools-grid button,.admin-tools-grid select,.admin-tools-grid input{min-width:0;width:100%;box-sizing:border-box}
+.admin-tools-block{background:#191c22;border:1px solid #30343c;border-radius:9px;padding:14px;margin:12px 0}
+.admin-tools-block h3{margin:0 0 12px;color:#e58a32}
+.admin-tools-block input,.admin-tools-block select{background:#101216;color:#eee;border:1px solid #393d45;border-radius:6px;padding:10px}
+.admin-tools-block button{background:#303640;color:#fff;border:0;border-radius:6px;padding:10px;cursor:pointer}
+.admin-tools-block button.primary{background:#d9822b;color:#171717}
+</style>
+
+<script>
+// ================= PLITKOKLAD_ADMIN_FULL_TOOLS_UI =================
+window.adminToolAction = function(action, extra) {
+ const p=window.selectedAdminPlayer;
+ if(!p){window.adminPanelNotice('Сначала выбери игрока.');return;}
+ const ask=(title,key)=>window.adminPanelAsk({
+  title:title,reason:false,duration:null,
+  onSubmit:(value)=>mp.trigger('cef:adminPanel:toolAction',action,String(p.id),JSON.stringify({[key]:value}))
+ });
+ if(action==='givecash') return ask('Сумма выдачи денег','amount');
+ if(action==='setdimension') return ask('Новое измерение','dimension');
+ if(action==='setadmin') return ask('Уровень администрации (0–5)','level');
+ mp.trigger('cef:adminPanel:toolAction',action,String(p.id),'{}');
+};
+
+(function(){
+ const actions=document.getElementById('adminPlayerActions');
+ if(actions&&!document.getElementById('adminExtraTools')){
+  const block=document.createElement('div');
+  block.id='adminExtraTools';
+  block.className='admin-tools-block';
+  block.innerHTML=`
+   <h3>Дополнительные действия</h3>
+   <div class="admin-tools-grid">
+    <button onclick="adminToolAction('goto')">Телепорт к игроку</button>
+    <button onclick="adminToolAction('gethere')">Телепортировать к себе</button>
+    <button onclick="adminToolAction('freeze')">Заморозить</button>
+    <button onclick="adminToolAction('unfreeze')">Разморозить</button>
+    <button onclick="adminToolAction('heal')">Здоровье 100</button>
+    <button onclick="adminToolAction('armour')">Броня 100</button>
+    <button onclick="adminToolAction('givecash')">Выдать деньги</button>
+    <button onclick="adminToolAction('setdimension')">Изменить измерение</button>
+    <button onclick="adminToolAction('setadmin')">Изменить уровень админа</button>
+   </div>`;
+  actions.after(block);
+ }
+})();
+
+
+
+window.adminSpawnVehicle=function(){
+ const model=document.getElementById('adminVehicleSpawnModel').value.trim();
+ const target=document.getElementById('adminVehicleSpawnTarget').value;
+ const p=window.selectedAdminPlayer;
+ if(!model){window.adminPanelNotice('Укажи модель автомобиля.');return;}
+ if(target==='selected'&&!p){window.adminPanelNotice('Сначала выбери игрока.');return;}
+ mp.trigger('cef:adminPanel:vehicleTool','spawn',target==='self'?'self':String(p.id),model);
+};
+window.adminVehicleQuick=function(action){
+ mp.trigger('cef:adminPanel:vehicleTool',action,'self','');
+};
+// ================= END PLITKOKLAD_ADMIN_FULL_TOOLS_UI =================
+</script>
+<script>
+(function () {
+    const panel = document.querySelector('#factions .panel');
+    if (!panel || document.getElementById('adminFactionTransferButton')) return;
+
+    const button = document.createElement('button');
+    button.id = 'adminFactionTransferButton';
+    button.className = 'primary';
+    button.textContent = 'Перевести выбранного игрока';
+    button.style.margin = '12px 0';
+    button.onclick = function () {
+        if (typeof stage2FactionAction === 'function') {
+            stage2FactionAction('transfer');
+        }
+    };
+
+    panel.appendChild(button);
+})();
+</script>
+<script>
+if (typeof mp !== 'undefined' && mp.trigger) {
+    mp.trigger('cef:adminPanel:ready');
+}
+</script>
+
+<script>
+// ================= FACTION_RANK_EDITOR_UI_LOGIC =================
+(function() {
+    const originalSetFactions = window.setFactions;
+
+    function selectedFaction() {
+        const select = document.getElementById('stage2Faction');
+        const data = window.rankEditorFactionData || {};
+        return data[select ? select.value : ''] || null;
+    }
+
+    function renderRankSelectors() {
+        const faction = selectedFaction();
+        const editor = document.getElementById('rankEditorSelect');
+        const playerRank = document.getElementById('stage2Rank');
+        if (!editor || !playerRank) return;
+
+        editor.replaceChildren();
+        playerRank.replaceChildren();
+
+        if (!faction || !Array.isArray(faction.ranks)) return;
+
+        faction.ranks.forEach((name, index) => {
+            const label = (index + 1) + '. ' + name;
+
+            const a = document.createElement('option');
+            a.value = String(index);
+            a.textContent = label;
+            editor.appendChild(a);
+
+            const b = document.createElement('option');
+            b.value = String(index + 1);
+            b.textContent = label;
+            playerRank.appendChild(b);
+        });
+    }
+
+    window.setFactions = function(raw) {
+        if (typeof originalSetFactions === 'function') originalSetFactions(raw);
+
+        let data = raw;
+        if (typeof data === 'string') {
+            try { data = JSON.parse(data); } catch(e) { data = {}; }
+        }
+
+        window.rankEditorFactionData = data.factions || {};
+        renderRankSelectors();
+    };
+
+    window.rankEditorAction = function(action) {
+        const factionSelect = document.getElementById('stage2Faction');
+        const rankSelect = document.getElementById('rankEditorSelect');
+        const nameInput = document.getElementById('rankEditorName');
+        const status = document.getElementById('rankEditorStatus');
+
+        if (!factionSelect || !factionSelect.value) {
+            if (status) status.textContent = 'Сначала выбери фракцию.';
+            return;
+        }
+
+        const index = rankSelect ? rankSelect.value : '0';
+        const value = nameInput ? nameInput.value.trim() : '';
+
+        if ((action === 'add' || action === 'rename') && value.length < 2) {
+            if (status) status.textContent = 'Введи название минимум из двух символов.';
+            return;
+        }
+
+        if (action === 'delete' &&
+            !window.confirm('Удалить выбранный ранг? Если на нём есть сотрудники, сервер не позволит удаление.')) {
+            return;
+        }
+
+        if (status) status.textContent = 'Отправляем запрос серверу...';
+
+        mp.trigger(
+            'cef:adminPanel:manageRanks',
+            action,
+            String(factionSelect.value),
+            String(index),
+            value
+        );
+    };
+
+    document.addEventListener('change', function(event) {
+        if (event.target && event.target.id === 'stage2Faction') {
+            renderRankSelectors();
+        }
+    });
+
+    window.addEventListener('load', renderRankSelectors);
+})();
+// ================= END FACTION_RANK_EDITOR_UI_LOGIC =================
+</script>
+<script>
+// ================= ADMIN EXTRA UI =================
+function adminExtraParse(raw) {
+    if (typeof raw === 'string') {
+        try { return JSON.parse(raw); } catch (e) { return {}; }
+    }
+    return raw || {};
+}
+function adminExtraEscape(value) {
+    return String(value === undefined || value === null ? '' : value)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+function adminExtraRefresh(section) {
+    if (typeof mp === 'undefined' || !mp.trigger) return;
+    if (section === 'map') mp.trigger('cef:adminPanel:mapRefresh');
+    if (section === 'events') mp.trigger('cef:adminPanel:eventsRefresh');
+    if (section === 'logs') mp.trigger('cef:adminPanel:logsRefresh');
+}
+window.setMap = function(raw) {
+    var data = adminExtraParse(raw);
+    if (Array.isArray(data.players) && (data.players.length || !window.adminMapPlayersCache))
+        window.adminMapPlayersCache = data.players;
+    var players = window.adminMapPlayersCache || [];
+    var body = document.getElementById('adminMapPlayers');
+    if (body) {
+        body.innerHTML = players.length ? players.map(function(p) {
+            return '<tr><td>' + Number(p.id) + '</td><td>' + adminExtraEscape(p.name) +
+                '</td><td>' + Number(p.x).toFixed(2) + '</td><td>' + Number(p.y).toFixed(2) +
+                '</td><td>' + Number(p.z).toFixed(2) + '</td><td>' + Number(p.dimension) +
+                '</td><td>' + Number(p.health) + '</td><td><button class="panel-action primary" onclick="adminMapTeleport(' +
+                Number(p.id) + ')">Телепорт</button></td></tr>';
+        }).join('') : '<tr><td colspan="8" class="muted">Игроков нет в сети.</td></tr>';
+    }
+    var zones = Array.isArray(data.zones) ? data.zones : [];
+    var zoneBody = document.getElementById('adminZonesBody');
+    if (zoneBody) zoneBody.innerHTML = zones.length ? zones.map(function(z) {
+        return '<tr><td>' + Number(z.id) + '</td><td>' + adminExtraEscape(z.name) +
+            '</td><td>' + Number(z.x).toFixed(1) + ', ' + Number(z.y).toFixed(1) + ', ' +
+            Number(z.z).toFixed(1) + '</td><td>' + Number(z.radius) + ' м</td><td>' +
+            (Number(z.enabled) ? 'Активна' : 'Выключена') + '</td><td>' +
+            '<button class="panel-action" onclick="adminZoneAction(\'toggle\',' + Number(z.id) + ')">Вкл./выкл.</button>' +
+            '<button class="panel-action danger" onclick="adminZoneAction(\'delete\',' + Number(z.id) + ')">Удалить</button></td></tr>';
+    }).join('') : '<tr><td colspan="6" class="muted">Зелёных зон пока нет.</td></tr>';
+};
+function adminMapTeleport(id) {
+    if (typeof mp !== 'undefined' && mp.trigger)
+        mp.trigger('cef:adminPanel:mapTeleport', String(id));
+}
+function adminCreateZone() {
+    var data = {
+        name: document.getElementById('adminZoneName').value.trim(),
+        x: document.getElementById('adminZoneX').value,
+        y: document.getElementById('adminZoneY').value,
+        z: document.getElementById('adminZoneZ').value,
+        radius: document.getElementById('adminZoneRadius').value
+    };
+    if (!data.name || data.x === '' || data.y === '' || data.z === '') {
+        window.adminPanelNotice('Заполни название и координаты зоны.');
+        return;
+    }
+    mp.trigger('cef:adminPanel:zoneAction', 'create', '0', JSON.stringify(data));
+}
+function adminZoneAction(action, id) {
+    mp.trigger('cef:adminPanel:zoneAction', action, String(id), '{}');
+}
+window.setEvents = function(raw) {
+    var data = adminExtraParse(raw);
+    var events = Array.isArray(data.events) ? data.events : [];
+    var members = Array.isArray(data.members) ? data.members : [];
+    var counts = {};
+    members.forEach(function(m) { counts[m.event_id] = (counts[m.event_id] || 0) + 1; });
+    var body = document.getElementById('adminEventsBody');
+    if (body) body.innerHTML = events.length ? events.map(function(e) {
+        var status = e.status === 'active' ? 'Активно' : (e.status === 'finished' ? 'Завершено' : 'Запланировано');
+        return '<tr><td>' + Number(e.id) + '</td><td>' + adminExtraEscape(e.title) +
+            '</td><td>' + adminExtraEscape(e.description) + '</td><td>' + status +
+            '</td><td>' + adminExtraEscape(e.created_by) + '</td><td>' + (counts[e.id] || 0) +
+            '</td><td>' +
+            '<button class="panel-action primary" onclick="adminEventAction(\'start\',' + Number(e.id) + ')">Запустить</button>' +
+            '<button class="panel-action" onclick="adminEventAction(\'finish\',' + Number(e.id) + ')">Завершить</button>' +
+            '<button class="panel-action danger" onclick="adminEventAction(\'delete\',' + Number(e.id) + ')">Удалить</button>' +
+            '</td></tr>';
+    }).join('') : '<tr><td colspan="7" class="muted">Мероприятий пока нет.</td></tr>';
+    var memberBody = document.getElementById('adminEventMembersBody');
+    if (memberBody) memberBody.innerHTML = members.length ? members.map(function(m) {
+        return '<tr><td>' + Number(m.event_id) + '</td><td>' + Number(m.account_id) +
+            '</td><td>' + adminExtraEscape(m.player_name) + '</td></tr>';
+    }).join('') : '<tr><td colspan="3" class="muted">Участников пока нет.</td></tr>';
+};
+function adminCreateEvent() {
+    var title = document.getElementById('adminEventTitle').value.trim();
+    var description = document.getElementById('adminEventDescription').value.trim();
+    if (title.length < 3) {
+        window.adminPanelNotice('Название должно содержать минимум 3 символа.');
+        return;
+    }
+    mp.trigger('cef:adminPanel:eventAction', 'create', '0', title, description);
+}
+function adminEventAction(action, id) {
+    mp.trigger('cef:adminPanel:eventAction', action, String(id), '', '');
+}
+function adminWorldAction(action) {
+    var value = '';
+    if (action === 'time') value = document.getElementById('adminWorldTime').value;
+    if (action === 'weather') value = document.getElementById('adminWorldWeather').value;
+    if (action === 'blackout') value = document.getElementById('adminBlackout').checked ? 'true' : 'false';
+    if (action === 'autoTime') value = 'true';
+    mp.trigger('cef:adminPanel:worldAction', action, String(value));
+}
+window.setLogs = function(raw) {
+    var rows = adminExtraParse(raw);
+    if (!Array.isArray(rows)) rows = [];
+    var body = document.getElementById('adminLogsBody');
+    if (!body) return;
+    body.innerHTML = rows.length ? rows.map(function(r) {
+        return '<tr><td>' + Number(r.id) + '</td><td>' + adminExtraEscape(r.admin_name) +
+            ' [' + Number(r.admin_id) + ']</td><td>' + adminExtraEscape(r.action) +
+            '</td><td>' + adminExtraEscape(r.details) + '</td><td>' +
+            adminExtraEscape(r.created_at) + '</td></tr>';
+    }).join('') : '<tr><td colspan="5" class="muted">Записей пока нет.</td></tr>';
+};
+// ================= END ADMIN EXTRA UI =================
+</script>
+</body>
+</html>
+
+
+

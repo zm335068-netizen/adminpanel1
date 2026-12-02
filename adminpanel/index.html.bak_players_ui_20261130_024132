@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Plitkoklad RP — Admin</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:rgba(5,7,10,.96);color:#e8e9ed;font-family:Arial,sans-serif;overflow:hidden}
+.app{height:100vh;display:flex;background:linear-gradient(120deg,#101318,#090b0f)}
+.sidebar{width:230px;background:#0b0e12;border-right:1px solid #222831;padding:24px 14px;display:flex;flex-direction:column}
+.logo{font-size:19px;font-weight:900;letter-spacing:1px;padding:4px 12px 26px}
+.logo span{color:#f18a32}
+.caption{font-size:10px;color:#626b78;font-weight:bold;letter-spacing:1.6px;padding:15px 12px 8px}
+.nav{display:flex;align-items:center;gap:12px;padding:12px;border-radius:7px;color:#929ba8;font-size:13px;cursor:pointer;margin:2px 0;transition:.15s}
+.nav:hover{background:#191e25;color:#fff}
+.nav.active{background:#2b1d13;color:#ff9a45;border-left:3px solid #f18a32;padding-left:9px}
+.nav i{width:18px;text-align:center;font-style:normal;font-size:16px}
+.bottom{margin-top:auto;border-top:1px solid #222831;padding:18px 10px 0;color:#7f8996;font-size:12px}
+.admin{display:flex;align-items:center;gap:10px}
+.avatar{width:34px;height:34px;border-radius:8px;background:#332317;color:#ff9a45;display:grid;place-items:center;font-weight:bold}
+.main{flex:1;padding:28px 34px;overflow:auto}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:28px}
+h1{font-size:24px;margin:0 0 7px}
+.sub{color:#77818e;font-size:12px}
+.actions{display:flex;gap:10px;align-items:center}
+.status{font-size:11px;color:#6ed69b;background:#14251d;padding:9px 13px;border-radius:6px}
+.close{border:1px solid #303741;background:#171c23;color:#cbd0d8;border-radius:6px;padding:9px 14px;cursor:pointer}
+.close:hover{background:#292f38}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+.card{background:#13181f;border:1px solid #252c35;border-radius:9px;padding:18px}
+.card-label{font-size:11px;color:#858f9c;margin-bottom:14px}
+.card-value{font-size:27px;font-weight:800}
+.card-foot{font-size:11px;color:#727d8a;margin-top:8px}
+.orange{color:#f18a32}
+.green{color:#65ce91}
+.layout{display:grid;grid-template-columns:1.55fr 1fr;gap:16px}
+.panel{background:#13181f;border:1px solid #252c35;border-radius:9px;padding:19px;margin-bottom:16px}
+.panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+.panel h2{font-size:14px;margin:0}
+.muted{color:#7d8794;font-size:11px}
+.activity{display:flex;gap:12px;padding:13px 0;border-bottom:1px solid #252c35;font-size:12px}
+.activity:last-child{border:0}
+.dot{width:7px;height:7px;background:#f18a32;border-radius:50%;margin-top:4px;flex-shrink:0}
+.activity small{display:block;color:#727d8a;margin-top:5px}
+.bar-row{display:flex;justify-content:space-between;font-size:12px;margin:18px 0 8px}
+.bar{height:6px;background:#252c35;border-radius:5px;overflow:hidden}
+.bar span{display:block;height:100%;background:#e98532;border-radius:5px}
+.table{width:100%;border-collapse:collapse;font-size:12px}
+.table th{text-align:left;color:#75808e;font-weight:normal;padding:12px 8px;border-bottom:1px solid #2a3039}
+.table td{padding:14px 8px;border-bottom:1px solid #252c35}
+.table tr:last-child td{border:0}
+.tag{padding:5px 8px;border-radius:5px;background:#202a22;color:#6bd493;font-size:10px}
+.tag.orange-tag{background:#302216;color:#f2a35f}
+.section{display:none}
+.section.active{display:block}
+.search{background:#0d1116;border:1px solid #303741;border-radius:6px;color:#ddd;padding:10px 12px;outline:none;width:220px}
+.search:focus{border-color:#e98532}
+.btn{background:#e98532;color:#17100a;border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:pointer}
+.btn:hover{background:#ffa34f}
+.placeholder{padding:55px;text-align:center;color:#7e8997}
+.placeholder b{display:block;color:#e5e8ed;font-size:17px;margin-bottom:10px}
+@media(max-width:1000px){.sidebar{width:190px}.main{padding:22px}.stats{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar">
+ <div class="logo">PLITKOKLAD <span>RP</span></div>
+ <div class="caption">ОСНОВНОЕ</div>
+ <div class="nav active" data-page="overview"><i>▦</i>Обзор</div>
+ <div class="nav" data-page="players"><i>♙</i>Игроки</div>
+ <div class="nav" data-page="reports"><i>✉</i>Репорты</div>
+ <div class="nav" data-page="punishments"><i>⊘</i>Наказания</div>
+ <div class="nav" data-page="appeals"><i>⚑</i>Обжалования</div>
+ <div class="caption">УПРАВЛЕНИЕ</div>
+ <div class="nav" data-page="map"><i>⌖</i>Карта</div>
+ <div class="nav" data-page="events"><i>◇</i>Мероприятия</div>
+ <div class="nav" data-page="world"><i>☼</i>Управление миром</div>
+ <div class="nav" data-page="factions"><i>⚑</i>Фракции и банды</div>
+ <div class="nav" data-page="vehicles"><i>▰</i>Транспорт</div>
+ <div class="caption">СИСТЕМА</div>
+ <div class="nav" data-page="staff"><i>♧</i>Персонал</div>
+ <div class="nav" data-page="logs"><i>≡</i>Логи действий</div>
+ <div class="nav" data-page="help"><i>?</i>Справка</div>
+ <div class="bottom"><div class="admin"><div class="avatar">A</div><div><b style="color:#e5e8ed">Администратор</b><br><span>Plitkoklad RP</span></div></div></div>
+</aside>
+<main class="main">
+ <div class="top">
+  <div><h1 id="pageTitle">Обзор</h1><div class="sub">Центр управления сервером · Plitkoklad RolePlay</div></div>
+  <div class="actions"><span class="status">● Панель активна</span><button class="close" id="closeBtn">Закрыть ×</button></div>
+ </div>
+ <div class="section active" id="overview">
+  <div class="stats">
+   <div class="card"><div class="card-label">ИГРОКОВ ОНЛАЙН</div><div class="card-value">— <span class="orange">/ 100</span></div><div class="card-foot">Данные сервера подключим отдельно</div></div>
+   <div class="card"><div class="card-label">АДМИНИСТРАТОРОВ</div><div class="card-value">—</div><div class="card-foot">Сейчас в сети</div></div>
+   <div class="card"><div class="card-label">АКТИВНЫЕ РЕПОРТЫ</div><div class="card-value orange">—</div><div class="card-foot">Ожидают ответа</div></div>
+   <div class="card"><div class="card-label">РАБОТА СЕРВЕРА</div><div class="card-value green">ONLINE</div><div class="card-foot">Статус клиента</div></div>
+  </div>
+  <div class="layout">
+   <div>
+    <div class="panel"><div class="panel-head"><h2>Последние действия</h2><span class="muted">Журнал администратора</span></div>
+     <div class="activity"><span class="dot"></span><div>Журнал действий будет подключён к серверу<small>Ожидание данных</small></div></div>
+     <div class="activity"><span class="dot"></span><div>Система управления игроками<small>Модуль интерфейса готовится</small></div></div>
+     <div class="activity"><span class="dot"></span><div>Панель администратора Plitkoklad RP создана<small>Текущая сессия</small></div></div>
+    </div>
+    <div class="panel"><div class="panel-head"><h2>Быстрые действия</h2><span class="muted">Инструменты</span></div>
+     <div style="display:flex;gap:9px;flex-wrap:wrap"><button class="btn" data-goto="players">Игроки</button><button class="close" data-goto="reports">Репорты</button><button class="close" data-goto="map">Карта</button><button class="close" data-goto="logs">Логи</button></div>
+    </div>
+   </div>
+   <div>
+    <div class="panel"><div class="panel-head"><h2>Состояние системы</h2><span class="tag">Интерфейс готов</span></div>
+     <div class="bar-row"><span>Клиентская панель</span><b class="green">100%</b></div><div class="bar"><span style="width:100%"></span></div>
+     <div class="bar-row"><span>Серверные интеграции</span><b class="orange">Ожидают</b></div><div class="bar"><span style="width:8%"></span></div>
+    </div>
+    <div class="panel"><div class="panel-head"><h2>Информация</h2></div><div class="muted" style="line-height:2">Проект: Plitkoklad RP<br>Панель: Admin Control Center<br>Открытие: F4<br>Доступ: уровень администратора от 1</div></div>
+   </div>
+  </div>
+ </div>
+ <div class="section" id="players"><div class="panel"><div class="panel-head"><h2>Управление игроками</h2><input class="search" id="playerSearch" placeholder="Поиск игрока..."></div><table class="table"><thead><tr><th>ИГРОК</th><th>ID</th><th>СТАТУС</th><th>ДЕЙСТВИЯ</th></tr></thead><tbody id="playersBody"><tr><td colspan="4" class="muted">Список игроков подключим к серверу</td></tr></tbody></table></div></div>
+ <div class="section" id="reports"><div class="panel placeholder"><b>Центр репортов</b>Здесь появятся обращения игроков и инструменты ответа.</div></div>
+ <div class="section" id="punishments"><div class="panel placeholder"><b>Наказания</b>Баны, муты, деморган и предупреждения.</div></div>
+ <div class="section" id="appeals"><div class="panel placeholder"><b>Обжалования</b>Здесь будут обращения по выданным наказаниям.</div></div>
+ <div class="section" id="map"><div class="panel placeholder"><b>Карта сервера</b>Расположение игроков и административные метки.</div></div>
+ <div class="section" id="events"><div class="panel placeholder"><b>Мероприятия</b>Управление событиями и участниками.</div></div>
+ <div class="section" id="world"><div class="panel placeholder"><b>Управление миром</b>Погода, время, блэкаут и зелёные зоны.</div></div>
+ <div class="section" id="factions"><div class="panel placeholder"><b>Фракции и банды</b>Составы и управление организациями.</div></div>
+ <div class="section" id="vehicles"><div class="panel placeholder"><b>Транспорт</b>Создание, поиск и управление транспортом.</div></div>
+ <div class="section" id="staff"><div class="panel placeholder"><b>Команда проекта</b>Администраторы и персонал сервера.</div></div>
+ <div class="section" id="logs"><div class="panel placeholder"><b>Логи действий</b>История действий администрации.</div></div>
+ <div class="section" id="help"><div class="panel placeholder"><b>Справка</b>Информация о панели и доступных инструментах.</div></div>
+</main>
+</div>
+<script>
+const titles={overview:'Обзор',players:'Игроки',reports:'Репорты',punishments:'Наказания',appeals:'Обжалования',map:'Карта',events:'Мероприятия',world:'Управление миром',factions:'Фракции и банды',vehicles:'Транспорт',staff:'Персонал',logs:'Логи действий',help:'Справка'};
+function showPage(id){
+ document.querySelectorAll('.section').forEach(x=>x.classList.toggle('active',x.id===id));
+ document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('active',x.dataset.page===id));
+ document.getElementById('pageTitle').textContent=titles[id]||'Обзор';
+}
+document.querySelectorAll('.nav').forEach(x=>x.addEventListener('click',()=>showPage(x.dataset.page)));
+document.querySelectorAll('[data-goto]').forEach(x=>x.addEventListener('click',()=>showPage(x.dataset.goto)));
+function closePanel(){if(typeof mp!=='undefined'&&mp.trigger)mp.trigger('cef:adminPanel:close');}
+document.getElementById('closeBtn').addEventListener('click',closePanel);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closePanel();});
+</script>
+</body>
+</html>
